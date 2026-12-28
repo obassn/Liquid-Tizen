@@ -2,7 +2,7 @@
 // Some publishers refuse servers such as GitHub's but answer a TV at home. Those are listed and do not count as errors.
 import {readFileSync} from "node:fs";
 const list=JSON.parse(readFileSync(new URL("../app/news-sources.json",import.meta.url)));
-const results=await Promise.all(list.map(async s=>{
+async function check(s){
   try{
     const r=await fetch(s.url,{signal:AbortSignal.timeout(20000),headers:{"User-Agent":"Mozilla/5.0 (SMART-TV; Linux; Tizen 9.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 TV Safari/537.36","Accept":"*/*","Accept-Language":"en"}}),text=await r.text();
     if([401,403,406,429].includes(r.status))return [s,"refuses this computer ("+r.status+")",true];
@@ -12,7 +12,10 @@ const results=await Promise.all(list.map(async s=>{
     if(newest<0)return [s,"no readable dates: "+(text.match(/<(?:pubDate|updated)[^>]*>[^<]{0,40}/)||["none"])[0]];
     return [s,Date.now()-newest<864e5*3?"":"nothing new in three days"];
   }catch(e){const code=e.cause?.code||e.name;return [s,"no connection ("+code+")",/TIMEOUT|Timeout/.test(code)];}
-}));
+}
+// Eight at a time: many connections at once make some of them time out.
+const results=[],queue=list.slice();
+await Promise.all(Array.from({length:8},async()=>{for(let s;(s=queue.shift());)results.push(await check(s));}));
 const bad=results.filter(r=>r[1]);
 console.log(`${list.length-bad.length} of ${list.length} sources are fine.`);
 for(const [s,why] of bad)console.log(`${s.group}  ${s.name}  ${s.url}  ${why}`);
