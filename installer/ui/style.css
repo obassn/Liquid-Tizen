@@ -82,3 +82,4 @@ details{margin-top:18px}summary{cursor:pointer;font-weight:500}
 @media(prefers-reduced-motion:reduce){.sky{animation:none}button,.bar i{transition:none}}
 [hidden]{display:none!important}
 .tvcard{display:flex;gap:18px;align-items:center;flex-wrap:wrap}.tvcard img{border-radius:16px}.tvcard .grow{flex:1;min-width:220px}.tvcard b{font-weight:500;font-size:19px}
+.tvcard .acts{flex-basis:100%;display:flex;flex-wrap:wrap;gap:10px}

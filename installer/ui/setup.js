@@ -60,7 +60,7 @@ var steps = [
       return "<h1>Connect to your TV</h1><p>The TV and this computer must be in the same network.</p>" +
         "<ol class='guide'><li><b>Turn on Developer Mode</b><p>On the TV open Apps, then App settings. Type <code>12345</code> on the remote or the on-screen number pad.</p></li>" +
         "<li><b>Enter this computer’s address</b><p>Switch Developer Mode on and enter " + (data.computer.length ? data.computer.map(function (a) { return "<code>" + a + "</code>"; }).join(" or ") : "the IP address of this computer") + " as Host PC IP.</p></li>" +
-        "<li><b>Restart the TV</b><p>Hold the power button on the remote until the TV starts again.</p></li></ol>" +
+        "<li><b>Restart the TV</b><p>Hold the power button on the remote until the TV starts again.</p></li></ol><p style='margin-top:12px;font-size:14px'>Vetro is already on this TV? Then keep 127.0.0.1 as Host PC IP and turn on “Allow SDB from the local network” in its dashboard.</p>" +
         '<div class="row" style="margin-top:24px"><button id="scan">Find my TV</button><label class="field grow">or enter its IP address<input id="ip" inputmode="decimal" placeholder="192.168.1.50" value="' + esc(pick.ip) + '"></label><button id="connect" class="main">Connect</button></div>' +
         '<div class="list" id="found">' + foundHTML() + "</div>" + (tv && tv.ready ? '<div class="message good">Connected to ' + esc(tv.name || tv.model) + ", " + esc(tv.model) + (tv.tizen ? ", Tizen " + esc(tv.tizen) : "") + ".</div>" : "") + noteBox();
     },
@@ -209,18 +209,25 @@ var steps = [
 
   { name: "Home button", ok: function () { return true; },
     html: function () {
-      var at = tv ? tv.ip : "TV-ADDRESS";
-      return "<h1>Open it with the Home button</h1><p>The launcher is ready in the TV’s app list. If you want the Home button on the remote to open it, use Vetro, a separate open source project by Andrea Ricci and contributors.</p>" +
-        '<div class="message">Vetro needs root access to the TV. It works only on some models and firmware versions, and a Samsung update can remove it. Read its page first and check that your TV is on the list.</div>' +
-        "<ol class='guide'><li><b>Check your TV</b><p>" + link("https://github.com/andrearicci93/vetro") + " lists the models and firmware versions that work.</p></li>" +
-        "<li><b>Install Vetro</b><p>The quickest way is " + link("https://github.com/Apps2Samsung/Apps2Samsung", "Apps2Samsung") + ". Search for Vetro in its catalogue.</p></li>" +
-        "<li><b>Open Vetro once on the TV</b><p>It shows the address of its dashboard.</p></li>" +
-        "<li><b>Change the Host PC IP</b><p>In Developer Mode enter <code>127.0.0.1</code> and restart the TV.</p></li>" +
-        "<li><b>Open the dashboard</b><p>On this computer or your phone: <code>http://" + esc(at) + ":8099</code></p></li>" +
-        "<li><b>Choose your launcher</b><p>Once root is connected, turn on the custom launcher and select " + esc(pick.name) + ".</p></li>" +
-        "<li><b>Keep updates possible</b><p>In Vetro’s dashboard open Quick settings, General, Essential settings and turn on “Allow SDB from the local network”. This setup then still reaches the TV.</p></li></ol>";
+      var mine = data.tvs.find(function (t) { return tv && t.ip === tv.ip; });
+      return guideHTML(mine || { ip: tv ? tv.ip : "TV-ADDRESS", pick: pick }, null);
     }, bind: function () {} }
 ];
+// The steps for the Home button. state is what the setup saw on this TV, or null.
+function guideHTML(t, state) {
+  var board = state && state.dashboard || "http://" + t.ip + ":8099/", name = t.pick.name;
+  function mark(done) { return !state ? "" : done ? " <span class='state-ok'>Done</span>" : " <span class='state-old'>To do</span>"; }
+  return "<h1>Open it with the Home button</h1><p>The launcher is in the TV’s app list. If you want the Home button on the remote to open it, use Vetro, a separate open source project by Andrea Ricci and contributors.</p>" +
+    (state && state.dashboard ? "" : '<div class="message">Vetro needs root access to the TV. It works only on some models and firmware versions, and a Samsung update can remove it. Read its page first and check that your TV is on the list.</div>') +
+    (state && !state.on ? '<div class="message">The TV does not answer. Switch it on and check again.</div>' : "") +
+    "<ol class='guide'><li><b>Check your TV</b><p>" + link("https://github.com/andrearicci93/vetro") + " lists the models and firmware versions that work.</p></li>" +
+    "<li><b>Install Vetro" + mark(state && state.dashboard) + "</b><p>The quickest way is " + link("https://github.com/Apps2Samsung/Apps2Samsung", "Apps2Samsung") + ". Search for Vetro in its catalogue, then open Vetro once on the TV.</p></li>" +
+    "<li><b>Change the Host PC IP" + mark(state && state.rooted) + "</b><p>In Developer Mode on the TV enter <code>127.0.0.1</code> and restart the TV." + (state && state.on && !state.rooted && state.hostIP ? " It is <code>" + esc(state.hostIP) + "</code> now." : "") + "</p></li>" +
+    "<li><b>Open the dashboard</b><p>On this computer or your phone: " + link(esc(board)) + "</p></li>" +
+    "<li><b>Allow updates" + mark(state && state.rooted && state.port) + "</b><p>In the dashboard open Quick settings, General, Essential settings and turn on “Allow SDB from the local network”. Without it this setup cannot reach the TV any more.</p></li>" +
+    "<li><b>Choose your launcher</b><p>Once root is connected, turn on the custom launcher and select " + esc(name) + ". The Home button now opens it.</p></li>" +
+    "<li><b>Other buttons</b><p>To give other buttons on the remote a new job, use the Remapper in the same dashboard.</p></li></ol>";
+}
 function foundHTML() { return (scan || []).map(function (t) { return '<button class="pick' + (tv && tv.ip === t.ip ? " on" : "") + '" data-ip="' + esc(t.ip) + '"><div><b>' + esc(t.name) + "</b><span>" + esc(t.model) + ", " + esc(t.ip) + (t.devMode ? "" : ", Developer Mode is off") + "</span></div></button>"; }).join(""); }
 function placeHTML() {
   if (places.length) return places.map(function (p, i) { return '<button class="pick" data-place="' + i + '"><div><b>' + esc(p.name) + "</b><span>" + esc([p.admin1, p.country].filter(Boolean).join(", ")) + "</span></div></button>"; }).join("");
@@ -230,10 +237,10 @@ function countryList() { return data.options.countries.map(function (c) { return
 function allSources() { return data.sources.concat(pick.newsCustom || []); }
 
 // ---- the page for people who already have the app
-var overview = false, news = null;
+var overview = false, news = null, seen = {}, looking = false;
 function older(a, b) { var x = a.split(".").map(Number), y = b.split(".").map(Number); for (var i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); return false; }
 function home() {
-  overview = true; note = null; clearTimeout(timer);
+  overview = "list"; note = null; clearTimeout(timer);
   document.getElementById("steps").innerHTML = ""; document.getElementById("tvs").hidden = true;
   document.querySelector("section footer").hidden = true;
   paintHome(); page.scrollTop = 0; page.focus();
@@ -242,8 +249,8 @@ function paintHome() {
   var latest = news && news.version;
   page.innerHTML = "<h1>Your TVs</h1><p>" + (!news ? "Checking for updates…" : news.problem ? esc(news.problem) + " This setup contains version " + esc(latest) + "." : "Newest version: " + esc(latest) + ".") + "</p><div class='list' style='margin-top:22px'>" + data.tvs.map(function (t) {
     var due = latest && (!t.version || older(t.version, latest));
-    return '<div class="card tvcard" data-tv="' + t.id + '"><img src="' + (t.pick.icon === "own" ? t.pick.iconData : "icons/" + esc(t.pick.icon) + ".png") + '" alt="" width="64" height="64"><div class="grow"><b>' + esc(t.name || t.model) + "</b><p>" + esc(t.pick.name) + ", " + (t.version ? "version " + esc(t.version) : "version not known") + (latest && !due ? ". Up to date." : due ? ". <span class='state-ok'>Update to " + esc(latest) + "</span>" : "") + '</p><div class="run"></div></div>' +
-      '<button data-do="update" class="' + (due ? "main" : "") + '"' + (latest ? "" : " disabled") + ">" + (due || !latest ? "Update" : "Install again") + '</button><button data-do="edit">Change settings</button><button data-do="forget" class="plain" title="Only removes it from this list">Remove</button></div>';
+    return '<div class="card tvcard" data-tv="' + t.id + '"><img src="' + (t.pick.icon === "own" ? t.pick.iconData : "icons/" + esc(t.pick.icon) + ".png") + '" alt="" width="64" height="64"><div class="grow"><b>' + esc(t.name || t.model) + "</b><p>" + esc(t.pick.name) + ", " + (t.version ? "version " + esc(t.version) : "version not known") + (latest && !due ? ". Up to date." : due ? ". <span class='state-ok'>Update to " + esc(latest) + "</span>" : "") + "</p>" + stateHTML(t) + '<div class="run"></div></div><div class="acts">' +
+      '<button data-do="update" class="' + (due ? "main" : "") + '"' + (latest ? "" : " disabled") + ">" + (due || !latest ? "Update" : "Install again") + '</button><button data-do="edit">Change settings</button><button data-do="guide">Home button</button><button data-do="forget" class="plain" title="Only removes it from this list">Remove</button></div></div>';
   }).join("") + "</div>" + noteBox() + '<div class="row" style="margin-top:20px"><button id="add">Set up another TV</button><button id="again">Check again</button></div>' +
     (news && news.setup ? '<div class="card" style="margin-top:22px"><b style="font-weight:500">New in ' + esc(latest) + '</b><p style="white-space:pre-line">' + esc((news.notes || "").replace(/[#*`]/g, "").trim().slice(0, 1200)) + "</p><p>There is also a newer setup program: " + link(news.page, "download page") + ".</p></div>" : "") +
     "<p style='margin-top:18px;font-size:14px'>An update keeps the settings you changed on the TV.</p>";
@@ -251,15 +258,31 @@ function paintHome() {
   $("#again").onclick = check;
   page.querySelectorAll("[data-do]").forEach(function (b) { b.onclick = function () { act(b, data.tvs.find(function (t) { return t.id === b.closest("[data-tv]").dataset.tv; })); }; });
 }
-async function check() { news = null; paintHome(); try { news = await api("updates", {}); } catch (e) { news = { version: data.version, problem: e.message }; } if (overview) paintHome(); }
+function stateHTML(t) {
+  var s = seen[t.id];
+  if (!s) return looking ? "<p style='font-size:14px'>Looking for the TV…</p>" : "";
+  return "<p style='font-size:14px'>" + (s.port ? "<span class='state-ok'>Connected" + (s.rooted ? " through Vetro" : "") + "</span>" : s.on ? "<span class='state-old'>" + esc(s.help) + "</span>" : "The TV is off or has a new address. Update looks for it.") + "</p>";
+}
+async function look() { looking = true; try { seen = await api("probe", {}); await reload(); } catch (e) {} looking = false; if (overview === "list" && !page.querySelector(".bar")) paintHome(); }
+async function guide(t) {
+  overview = "guide"; note = null;
+  function show(state, wait) {
+    page.innerHTML = guideHTML(t, state) + '<div class="row" style="margin-top:22px"><button id="all">Back to your TVs</button><button id="look" class="main"' + (wait ? " disabled" : "") + ">" + (wait ? "Checking…" : "Check my TV") + "</button></div>";
+    $("#all").onclick = home; $("#look").onclick = again;
+  }
+  async function again() { show(seen[t.id] || null, true); try { seen = await api("probe", {}); } catch (e) {} if (overview === "guide") show(seen[t.id] || null); }
+  page.scrollTop = 0; again();
+}
+async function check() { news = null; paintHome(); look(); try { news = await api("updates", {}); } catch (e) { news = { version: data.version, problem: e.message }; } if (overview === "list") paintHome(); }
 async function reload() { var fresh = await api("state"); data.tvs = fresh.tvs || []; }
 async function act(button, t) {
+  if (button.dataset.do === "guide") { guide(t); return; }
   if (button.dataset.do === "forget") { await api("forget", { id: t.id }); await reload(); if (data.tvs.length) paintHome(); else leaveHome(0); return; }
   if (button.dataset.do === "edit") {
     pick = JSON.parse(JSON.stringify(t.pick)); pick.accepted = true; pick.newsIds = pick.newsIds || []; pick.newsCustom = pick.newsCustom || [];
     tv = null; data.installed = ""; button.disabled = true; button.textContent = "Connecting…";
     await saveNow().catch(function () {});
-    try { tv = await api("connect", { ip: t.ip }); leaveHome(2); } catch (e) { leaveHome(1); tell(e.message); }
+    try { tv = await api("connect", { ip: t.port ? t.ip + ":" + t.port : t.ip }); leaveHome(2); } catch (e) { leaveHome(1); tell(e.message); }
     return;
   }
   page.querySelectorAll("button").forEach(function (b) { b.disabled = true; });

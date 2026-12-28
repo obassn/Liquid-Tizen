@@ -259,6 +259,64 @@ func TestCertificateAndInstall(t *testing.T) {
 	}
 }
 
+// With Vetro the TV only trusts itself: port 26101 closes at once and Vetro's port answers.
+func TestRootedTV(t *testing.T) {
+	t.Setenv("CLEANHOME_DATA", t.TempDir())
+	closed, _ := net.Listen("tcp", "127.0.0.1:0")
+	defer closed.Close()
+	go func() {
+		for {
+			c, err := closed.Accept()
+			if err != nil {
+				return
+			}
+			c.Close()
+		}
+	}()
+	open, _ := net.Listen("tcp", "127.0.0.1:0")
+	defer open.Close()
+	go (&fakeTV{got: map[string][]byte{}}).serve(open)
+	web := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case strings.HasSuffix(r.URL.Path, appID):
+			fmt.Fprint(w, `{"id":"ClnHome001.Launcher","version":"1.0.9"}`)
+		case strings.HasPrefix(r.URL.Path, "/api/"):
+			fmt.Fprint(w, `{"device":{"name":"TV","modelName":"X","developerMode":"1","developerIP":"127.0.0.1"}}`)
+		default:
+			fmt.Fprint(w, "<title>Vetro</title>")
+		}
+	}))
+	defer web.Close()
+	port := func(l net.Listener) int { return l.Addr().(*net.TCPAddr).Port }
+	oldWeb, oldPorts, oldBoards := tvWeb, tvPorts, dashboardPorts
+	defer func() { tvWeb, tvPorts, dashboardPorts = oldWeb, oldPorts, oldBoards }()
+	tvWeb, dashboardPorts = web.URL+"/api/v2/%.0s", []int{port(web.Listener)}
+
+	tvPorts = []int{port(closed), port(open)}
+	s := &server{}
+	if _, err := s.connect("127.0.0.1"); err != nil {
+		t.Fatal(err)
+	}
+	if len(s.tvs) != 1 || s.tvs[0].Port != port(open) || s.tvs[0].Version != "1.0.9" {
+		t.Fatalf("%+v", s.tvs)
+	}
+	if got := s.probe()[tvID(testDUID)]; !got.On || !got.Rooted || got.Port != port(open) || got.Dashboard == "" || got.Version != "1.0.9" {
+		t.Fatalf("%+v", got)
+	}
+
+	tvPorts = []int{port(closed)}
+	s = &server{tvs: []installed{{ID: tvID(testDUID), IP: "127.0.0.1"}}}
+	if _, err := s.connect("127.0.0.1"); err == nil || !strings.Contains(err.Error(), "Allow SDB from the local network") || strings.Contains(err.Error(), "Set its Host PC IP") {
+		t.Fatal(err)
+	}
+	if got := s.probe()[tvID(testDUID)]; !got.On || got.Port != 0 || !strings.Contains(got.Help, "Vetro's dashboard") {
+		t.Fatalf("%+v", got)
+	}
+	if _, err := s.connect(fmt.Sprintf("127.0.0.1:%d", port(open))); err != nil {
+		t.Fatal("own port", err)
+	}
+}
+
 func TestAppKind(t *testing.T) {
 	for tizen, want := range map[string]string{"5.5": "app-old", "7.0": "app-old", "": "app-old", "8.0": "app-new", "10.0": "app-new"} {
 		if appKind(tizen) != want {

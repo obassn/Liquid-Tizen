@@ -1,5 +1,11 @@
 # Changes
 
+## 1.2.0
+
+- The setup shows the steps for the Home button at any time, and checks them on your TV
+- TVs with Vetro are recognised. The setup finds them although their Host PC IP is 127.0.0.1, and says which switch is missing if they do not answer
+- An own port can be entered with the address, for example 192.168.1.50:26201
+
 ## 1.1.0
 
 First release.

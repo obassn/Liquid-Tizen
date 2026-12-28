@@ -106,6 +106,7 @@ type server struct {
 	lastUse time.Time
 	stop    func() // running Samsung sign-in
 	tvs     []installed
+	ports   map[string]int // the port that answered last, by address
 }
 
 func dataFolder() string {
@@ -248,8 +249,10 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 		err = s.update(in.ID)
 	case "forget":
 		s.forget(in.ID)
+	case "probe":
+		out = s.probe()
 	case "link":
-		if strings.HasPrefix(in.Query, "https://") {
+		if strings.HasPrefix(in.Query, "https://") || localPage.MatchString(in.Query) {
 			openBrowser(in.Query)
 		}
 	case "quit":
@@ -310,6 +313,9 @@ func localAddresses() []string {
 	return out
 }
 
+// Pages the setup may open besides websites: the dashboard of Vetro on a TV at home.
+var localPage = regexp.MustCompile(`^http://\d+\.\d+\.\d+\.\d+:\d+/?$`)
+
 var tvWeb = "http://%s:8001/api/v2/"
 
 func askTV(ip string, wait time.Duration) (tvInfo, error) {
@@ -363,63 +369,6 @@ func scanTVs() []tvInfo {
 	}
 	group.Wait()
 	return found
-}
-
-// Port 26101 is the TV's own. 26201 is the one Vetro opens for the local network.
-var tvPorts = []int{26101, 26201}
-
-func (s *server) dial(ip string) (*sdbConn, int, error) {
-	var first error
-	for _, port := range tvPorts {
-		c, err := dialTV(net.JoinHostPort(ip, fmt.Sprint(port)))
-		if err == nil {
-			return c, port, nil
-		}
-		if first == nil || !strings.Contains(err.Error(), "refused") {
-			first = err
-		}
-	}
-	return nil, 0, first
-}
-
-func (s *server) connect(ip string) (any, error) {
-	if net.ParseIP(ip) == nil {
-		return nil, errors.New("Enter the IP address of the TV, for example 192.168.1.50.")
-	}
-	info, webErr := askTV(ip, 4*time.Second)
-	c, port, err := s.dial(ip)
-	if err != nil {
-		switch {
-		case webErr != nil:
-			return nil, errors.New("No TV answers at this address. Is it switched on and in the same network?")
-		case !info.DevMode:
-			return nil, errors.New("The TV was found, but Developer Mode is off. Follow the steps on this page, then try again.")
-		}
-		return nil, fmt.Errorf("The TV was found, but it does not let this computer in. Set its Host PC IP to %s, switch the TV off at the plug or hold the power button until it restarts, then try again.", strings.Join(localAddresses(), " or "))
-	}
-	defer c.Close()
-	if info.DUID, err = c.duid(); err != nil {
-		return nil, err
-	}
-	caps := c.capability()
-	info.Port, info.Tizen, info.HasProof = port, caps["platform_version"], true
-	var major, minor int
-	if fmt.Sscanf(info.Tizen, "%d.%d", &major, &minor); info.Tizen != "" && major < 5 {
-		return nil, fmt.Errorf("This TV runs Tizen %s. The launcher needs Tizen 5.5 or later.", info.Tizen)
-	}
-	if info.Name == "" {
-		info.Name = caps["device_name"]
-	}
-	if cert := loadCertificate(info.DUID); cert != nil {
-		info.Expires = cert.Expires.Format("2006-01-02")
-	}
-	s.Lock()
-	s.tv = info
-	s.pick.IP = ip
-	writeJSON("choices.json", s.pick)
-	s.Unlock()
-	s.adopt(info)
-	return info, nil
 }
 
 // ---- places and feeds

@@ -23,6 +23,7 @@ type installed struct {
 	Name    string  `json:"name"`
 	Model   string  `json:"model"`
 	IP      string  `json:"ip"`
+	Port    int     `json:"port"`
 	Version string  `json:"version"` // empty when it was installed before the setup kept this list
 	Date    string  `json:"date"`
 	Pick    choices `json:"pick"`
@@ -32,7 +33,7 @@ func tvID(duid string) string { sum := sha256.Sum256([]byte(duid)); return hex.E
 
 // remember adds or replaces a TV. The caller holds the lock.
 func (s *server) remember(tv tvInfo, version string, p choices) {
-	entry := installed{ID: tvID(tv.DUID), Name: tv.Name, Model: tv.Model, IP: tv.IP, Version: version, Date: time.Now().Format("2006-01-02"), Pick: p}
+	entry := installed{ID: tvID(tv.DUID), Name: tv.Name, Model: tv.Model, IP: tv.IP, Port: tv.Port, Version: version, Date: time.Now().Format("2006-01-02"), Pick: p}
 	entry.Pick.IP = tv.IP
 	for i, old := range s.tvs {
 		if old.ID == entry.ID {
@@ -51,8 +52,8 @@ func (s *server) adopt(tv tvInfo) {
 	defer s.Unlock()
 	for i, old := range s.tvs {
 		if old.ID == tvID(tv.DUID) {
-			if old.IP != tv.IP {
-				s.tvs[i].IP = tv.IP
+			if old.IP != tv.IP || old.Port != tv.Port {
+				s.tvs[i].IP, s.tvs[i].Port = tv.IP, tv.Port
 				writeJSON("tvs.json", s.tvs)
 			}
 			return
@@ -140,7 +141,12 @@ func (s *server) find(entry installed, report func(int, string)) (tvInfo, error)
 		}
 		return tvInfo{IP: ip, Name: entry.Name, Model: entry.Model, Port: port, DUID: duid, Tizen: c.capability()["platform_version"], HasProof: true}, true
 	}
-	if tv, ok := try(entry.IP); ok {
+	address := entry.IP
+	if entry.Port != 0 {
+		address = net.JoinHostPort(entry.IP, fmt.Sprint(entry.Port))
+	}
+	if tv, ok := try(address); ok {
+		tv.IP = entry.IP
 		return tv, nil
 	}
 	report(3, "Looking for the TV in the network")
@@ -149,7 +155,7 @@ func (s *server) find(entry installed, report func(int, string)) (tvInfo, error)
 			return tv, nil
 		}
 	}
-	return tvInfo{}, fmt.Errorf("%s does not let this computer in. Switch it on and check that Developer Mode shows %s as Host PC IP. With Vetro, turn on \"Allow SDB from the local network\".", entry.Name, strings.Join(localAddresses(), " or "))
+	return tvInfo{}, whyNot(entry.IP)
 }
 
 func (s *server) update(id string) error {
@@ -188,10 +194,14 @@ func (s *server) forget(id string) {
 
 // firstList fills the list once for users of the first versions, who have a certificate but no list.
 func (s *server) firstList() {
-	if _, err := os.Stat(filepath.Join(dataFolder(), "tvs.json")); err == nil || net.ParseIP(s.pick.IP) == nil {
+	if _, err := os.Stat(filepath.Join(dataFolder(), "tvs.json")); err == nil || s.pick.IP == "" {
 		return
 	}
-	c, _, err := s.dial(s.pick.IP)
+	ip, _, err := splitAddress(s.pick.IP)
+	if err != nil {
+		return
+	}
+	c, port, err := s.dial(s.pick.IP)
 	if err != nil {
 		return
 	}
@@ -200,8 +210,8 @@ func (s *server) firstList() {
 	if err != nil || loadCertificate(duid) == nil {
 		return
 	}
-	info, _ := askTV(s.pick.IP, 3*time.Second)
-	info.IP, info.DUID = s.pick.IP, duid
+	info, _ := askTV(ip, 3*time.Second)
+	info.IP, info.Port, info.DUID = ip, port, duid
 	if info.Name == "" {
 		info.Name = "Samsung TV"
 	}
