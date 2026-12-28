@@ -1,0 +1,8 @@
+/* Corrections that only the version for older TVs needs. ".noGap" is set before Chromium 84. */
+#paper .lead>div{position:absolute;left:0;right:0;bottom:0}
+#paper .storyCard.reading,#paper .storyCard:hover{outline:0;box-shadow:0 0 0 3px #101c30,0 0 0 7px var(--accent)}
+.noGap #paper .meta span{margin-left:14px}
+.noGap #paper .pageNav button:last-child{margin-left:20px}
+.noGap #forecast .pager button:last-child{margin-left:24px}
+.noGap .watchPage .filmCountry span{margin-left:18px}
+.noGap #stage.library #libraryPage>:last-child{margin-left:10px}

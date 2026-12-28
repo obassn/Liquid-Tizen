@@ -1,0 +1,6 @@
+{
+  "name": "clean-home-smartthings-bridge",
+  "private": true,
+  "scripts": {"login": "node server.cjs --login", "start": "node server.cjs"},
+  "dependencies": {"@smartthings/cli": "3.0.1"}
+}

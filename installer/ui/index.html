@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Clean Home Setup</title>
+<link rel="icon" href="icons/home.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="sky" aria-hidden="true"></div>
+<main>
+  <aside class="glass">
+    <div class="brand"><img src="icons/home.png" alt="" width="44" height="44"><div><b>Clean Home</b><span id="version"></span></div></div>
+    <ol id="steps"></ol>
+    <button id="tvs" class="plain" hidden>Your TVs</button>
+    <button id="quit" class="plain">Close setup</button>
+  </aside>
+  <section class="glass">
+    <div id="page" tabindex="-1"></div>
+    <footer><p id="hint" role="status"></p><button id="back">Back</button><button id="next" class="main">Continue</button></footer>
+  </section>
+</main>
+<script src="setup.js"></script>
+</body>
+</html>

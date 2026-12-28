@@ -1,0 +1,12 @@
+name: News sources
+on:
+  schedule: [{cron: "17 5 * * 1"}]
+  workflow_dispatch:
+  push:
+    paths: [app/news-sources.json]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: node tools/check-feeds.mjs

@@ -1,0 +1,62 @@
+/* Loading states and movement. Only opacity and transform animate, so the TV's compositor does the work. */
+#tray{--slot:160px}
+.skel,.wait:after{animation:skel 1.1s ease-in-out infinite alternate}
+.skel{border-radius:14px;background:#ffffff24}
+@keyframes skel{from{opacity:1}to{opacity:.42}}
+.wait{position:relative}
+.wait:after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(120deg,#ffffff1c,#ffffff38 50%,#ffffff1c)}
+.wait img{opacity:0}
+/* News: a clear band of light runs over pictures and lines that are still loading. */
+#paper .wait{background:#2a3c5f}
+#paper .wait:before,#paper .skel:before{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(100deg,transparent 20%,#ffffff40 50%,transparent 80%);transform:translateX(-100%);animation:sheen 1.25s ease-in-out infinite}
+#paper .skel{position:relative;overflow:hidden;background:#ffffff2e}
+#paper .side .wait:after{display:none}
+@keyframes sheen{to{transform:translateX(100%)}}
+.newsWait{display:flex;gap:46px;align-items:center;height:100%;padding:0 30px}
+.skelNews{height:22px;width:480px;flex:none}
+.tile .wait img{opacity:0}
+.wait .wordmark{visibility:hidden}
+.filmPoster img,.wp-tile img,.tile .art img{transition:none}
+#paper .lead figure.wait{position:absolute}
+#paper div.storyCard>div{flex:1}
+.skelLine{height:32px;margin-top:18px;width:92%}
+.skelLine+.skelLine{width:64%}
+.skelShort{height:22px;width:38%;margin-top:14px}
+.skelText{height:24px;margin-bottom:24px}
+.skelText:nth-child(3n){width:82%;margin-bottom:44px}
+.skelText:last-child{width:46%}
+.skelPrice{height:58px;width:310px;margin:10px 0 18px}
+.skelChart{height:300px;border-radius:26px}
+.skelValue{display:inline-block;height:22px;width:120px}
+.skelWeather{width:330px}
+.skelDevice{height:226px;border-radius:33px}
+#forecast article .skelDay{height:330px;border-radius:33px}
+#stage #forecast .wxHero.skel{background:#ffffff1c;border-color:transparent}
+
+/* Pages open at once: fading a full screen is the most expensive thing a TV can be asked to draw.
+   Small panels slide in as one finished layer. */
+#controls:not([hidden]) #controls-list,#wallpicker:not([hidden]){animation:sheetIn .14s cubic-bezier(.2,.7,.2,1)}
+.progressFill{width:100%;transform:scaleX(0);transform-origin:left}
+@keyframes sheetIn{from{transform:translate3d(0,22px,0)}}
+@media(prefers-reduced-motion:reduce){
+  .skel,.wait:after,#stage>[id]:not([hidden]),#controls-list{animation:none!important}
+}
+
+/* What the remote moves is its own layer: the picture slides or grows without being drawn again. */
+#stage #tray .dock .tile,#stage.library #grid .tile .art{will-change:transform}
+#stage #tray .dock .tile.focus{box-shadow:0 0 0 3px #10192a,0 0 0 8px var(--accent)}
+#stage.library #grid .tile.focus .art{box-shadow:0 0 0 4px #091425,0 0 0 9px var(--accent)}
+#stage #grid .name,#stage #tray .name{will-change:auto}
+#stage.library:after,.library .libraryHeader,.library .libraryFooter{animation:none}
+.library .viewport{animation:sheetIn .14s cubic-bezier(.2,.7,.2,1)}
+/* Full effects only: the soft edge on the headlines costs a second drawing pass. */
+.fullEffects #headlines{-webkit-mask-image:linear-gradient(to right,transparent,#000 3%,#000 97%,transparent);mask-image:linear-gradient(to right,transparent,#000 3%,#000 97%,transparent)}
+.toast:not(.show){visibility:hidden}
+#stage #controls-list section:has(>.option:nth-child(8))>.option{min-height:0;height:70px;padding-top:0;padding-bottom:0;margin-bottom:9px;margin-top:0}
+
+/* Prepared glass, one layer per wallpaper. */
+#lenses{position:absolute;inset:0;z-index:2;pointer-events:none}
+#lenses>div{position:absolute;inset:0}
+#lenses canvas{position:absolute;border-radius:55px;opacity:var(--reflection)}
+#stage.library #lenses,#stage.gallery #lenses{display:none}
+#paper figure img{transition:opacity .28s ease-out}

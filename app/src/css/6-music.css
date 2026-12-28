@@ -1,0 +1,44 @@
+#restMusic{position:absolute;left:0;top:0;width:620px;z-index:3;display:flex;align-items:center;gap:30px;transition:opacity .5s ease-out;text-shadow:0 2px 14px #000c}
+#restMusic[hidden]{display:none}
+#restMusic figure{flex:none;width:196px;height:196px;border-radius:30px;overflow:hidden;background:#ffffff14}
+#restMusic img{width:100%;height:100%;object-fit:cover}
+#restMusic>div{flex:1;min-width:0}
+#restMusic strong,#restMusic p{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#restMusic strong{font-size:34px;font-weight:500}
+#restMusic p{font-size:26px;color:#cedaf0;margin-top:4px}
+#restMusic .hBar{height:6px;margin-top:20px}
+#restMusic nav{display:flex;gap:44px;margin-top:20px}
+#restMusic svg{width:36px;height:36px}
+/* The song on Home, and the music window under the control bar. */
+.np-card{position:absolute;left:96px;top:50%;width:600px;height:128px;display:flex;align-items:center;gap:28px;cursor:pointer;transform:translateY(-50%);transform-origin:left;will-change:transform;transition:transform .12s ease-out;text-shadow:0 2px 6px #000b}
+.np-card[hidden]{display:none}
+.np-card.focus{transform:translateY(-50%) scale(1.05)}
+.np-card.focus .np-art-wrap{box-shadow:0 0 0 5px var(--accent)}
+.np-card.focus .np-state{background:var(--accent)}
+.np-card.focus .np-state svg{fill:var(--ink)}
+.np-art-wrap{position:relative;flex:none;width:128px;height:128px;border-radius:30px;overflow:hidden;background:#ffffff1c}
+.np-art{display:none;width:100%;height:100%;object-fit:cover}
+.np-art.on{display:block}
+.np-note{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:40px;color:#ffffff80}
+.np-body{flex:1;min-width:0}
+.np-title,.np-artist{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.np-title{font-size:28px;line-height:36px;font-weight:500}
+.np-artist{font-size:22px;line-height:30px;color:#d5e1ef}
+.np-bar{height:5px;margin-top:12px;border-radius:3px;background:#ffffff30;overflow:hidden}
+.np-fill{height:100%;background:#fff;transform:scaleX(0);transform-origin:left}
+.np-state{flex:none;display:grid;place-items:center;width:62px;height:62px;border-radius:50%;background:#ffffff24}
+.mTop{display:flex;gap:32px;align-items:center;margin:0 6px 20px}
+.mTop figure{flex:none;width:224px;height:224px;border-radius:34px;overflow:hidden;background:#ffffff1c}
+.mTop img{width:100%;height:100%;object-fit:cover;transition:opacity .25s}
+.mTop>div{flex:1;min-width:0}
+.mTop h3{font-size:36px;line-height:44px;font-weight:500;letter-spacing:-.5px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.mTop p{margin-top:8px;font-size:25px;color:#d9e4f2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mKeys{display:flex;align-items:center;gap:16px;margin-top:20px}
+.mKeys button{display:grid;place-items:center;width:74px;height:74px;border-radius:50%;background:#ffffff24}
+.mKeys .big{width:92px;height:92px;background:#ffffff3d}
+.mKeys svg{width:34px;height:34px}
+.mKeys .chosen{color:#5fe39a}
+.mPlayer{margin:14px 8px 0;font-size:21px;line-height:1.4;color:#d3dfee}
+.quick .hSlide{background:#ffffff1c}
+.quick .hChips button{background:#ffffff1c}
+.quick .hChips .chosen{background:#ffffff4a}

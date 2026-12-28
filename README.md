@@ -1,203 +1,93 @@
-<p align="center"><img src="docs/launcher-icon.png" width="92" alt="Clean Home"></p>
+<p align="center"><img src="installer/icons/home.png" width="88" alt=""></p>
 <h1 align="center">Clean Home</h1>
-<p align="center"><em>A quiet, Apple-TV-style launcher for Samsung Tizen TVs.</em></p>
-<p align="center">Sideload it in minutes, then make the <b>Home button</b> open it — no root, no store, and every step is reversible.</p>
+<p align="center">A calm home screen for Samsung TVs, with a setup program that installs it for you.</p>
 
-![Clean Home on the Crimson Bonsai wallpaper](docs/launcher.png)
+![The home screen](docs/screenshots/home.jpg)
 
-- Clean, Apple-TV-style launcher: app-card dock, All apps, clock + weather
-- **Hidden Controls** popover: inputs, Wi-Fi, TV settings, theme, diagnostics
-- Physical **Home button → Clean Home** (works on Tizen 6, no root)
-- **Instant** switching (the launcher stays resident)
-- Optional **Spotify now-playing** card and controls
-- **Browser preview** (`tools/preview.sh`) — iterate the UI without a TV
-- **Guided installer** (`python3 install.py`) — a local wizard, no CLI flags
-- One-command **backup** and **restore**
+> [!WARNING]
+> Everything you do with this project is your own decision and at your own risk. The authors are not responsible for damage, lost data, lost warranty or anything else that results from it. Clean Home has no connection to Samsung or any other company named here.
 
----
+## What it does
 
-## Step 0 — Know your TV
+- **Apps.** A dock you arrange yourself, all apps, and your console and HDMI inputs one press away.
+- **News.** World news at the start. Add any of 121 sources from 42 countries and 7 topics, or your own RSS feed. Articles open on the TV.
+- **Weather.** Current weather, hours and seven days, from the national weather service you choose.
+- **Where to watch.** Search a film or series and see which service has it in your country. One press opens the app.
+- **Stocks.** Live charts, follow lists and headlines.
+- **Wallpapers.** More than 130 photos, moving scenes, a new picture every day, and rotation.
+- **Music.** Spotify on the home screen, optional.
+- **Smart home.** SmartThings lamps, plugs, blinds and more in a drawn house, optional.
+- **Screensaver** with clock and music.
+- **26 languages.** It follows the language of the TV. You can pick another one in Settings.
 
-Open **Settings → Support → About This TV**. Write down the model and the
-**Tizen version** (6.0, 6.5, 8.0, 9.0…). That version decides which extras are
-possible — see the table at the bottom.
+| | |
+| --- | --- |
+| ![Where to watch](docs/screenshots/watch.jpg) | ![News](docs/screenshots/news.jpg) |
+| ![Weather](docs/screenshots/weather.jpg) | ![Stocks](docs/screenshots/stocks.jpg) |
+| ![News sources](docs/screenshots/sources.jpg) | ![Languages](docs/screenshots/languages.jpg) |
 
----
+The headlines, films and prices in these pictures are made up.
 
-## Part 1 — Install the launcher (every Tizen TV)
+## Install
 
-**Step 1.** Install Tizen Studio (CLI + TV extension). One time.
-    https://developer.tizen.org/development/tizen-studio/download
+You need a Samsung TV with Tizen 5.5 or later (2020 and newer), a computer in the same network and a free Samsung account.
 
-**Step 2.** Make a Samsung certificate for your TV (author + distributor, tied to
-    your TV's DUID). One time. The certificate tools walk you through it.
+1. Download the setup for your computer from the **Releases** page.
+2. Start it and follow the nine steps. It takes about ten minutes.
 
-**Step 3.** Enable Developer Mode on the TV:
-    Home → Apps → App Settings → type **12345** → Developer Mode **On** →
-    set **Host PC IP** to your computer → restart the TV.
+![The setup program](docs/screenshots/setup.jpg)
 
-**Step 4.** Clone and start the guided installer:
+The setup finds your TV, lets you choose name, icon, language, place and news, gets the certificate from Samsung, and installs the app. Tizen Studio is not needed.
 
-~~~bash
-git clone https://github.com/DavidNgugi/samsung-tv-unlock.git
-cd samsung-tv-unlock
-python3 install.py
-~~~
+There are two builds of the app. The setup reads the Tizen version of your TV and downloads the right one from the latest release: `app-new.zip` for Tizen 8 and later, `app-old.zip` for Tizen 5.5 to 7.
 
-    It opens a local wizard at `http://127.0.0.1:8765` that finds your TV on the
-    network, walks through Developer Mode and the certificate profile, then builds
-    and installs Clean Home. It binds to localhost only.
+| System | File | First start |
+| --- | --- | --- |
+| Windows 10, 11 | `CleanHomeSetup-Windows.exe` | Windows may warn about an unknown publisher. Choose More info, then Run anyway. |
+| macOS | `CleanHomeSetup-macOS-AppleSilicon` or `-Intel` | In Terminal: `chmod +x` the file, then `xattr -d com.apple.quarantine` the file, then start it. |
+| Linux | `CleanHomeSetup-Linux-x64` or `-arm64` | `chmod +x` the file, then start it. |
 
-![The guided installer](docs/installer.png)
+The programs are not code-signed. `SHA256SUMS.txt` holds their checksums, and you can build them yourself.
 
-    No wizard? The same install from the terminal:
+### Open it with the Home button
 
-~~~bash
-tools/deploy-launcher.sh
-~~~
+Optional. This needs [Vetro](https://github.com/andrearicci93/vetro), a separate project that requires root access and works only on some models and firmware versions. The last step of the setup explains it.
 
-**Step 5.** Open **Clean Home** from the TV's app list. Done — you have your
-launcher.
+### Updates
 
----
+Start the setup again. It remembers your TVs, shows whether a new version is out, and installs it with one click. Settings you changed on the TV stay. If you use Vetro, turn on "Allow SDB from the local network" in its dashboard first.
 
-## Part 2 — Home button and boot open Clean Home
+## Your data
 
-On **Tizen 6** neither the Home key nor the first screen is a root setting — both
-are reversible data writes.
+There is no account and no server of this project. The TV talks directly to the services listed in [THIRD-PARTY.md](THIRD-PARTY.md). Your choices, keys and certificates are stored on your computer:
 
-- **Home key:** a row in `app-context.db.key_filter`
-- **Boot/wake:** `db/appfw/home_appid`, `db/appfw/booting_appid_backup`, and
-  `db/first_screen/type` in vconf
+- Windows: `%AppData%\CleanHomeSetup`
+- macOS: `~/Library/Application Support/CleanHomeSetup`
+- Linux: `~/.config/CleanHomeSetup`
 
-Follow [docs/HOME-BUTTON.md](docs/HOME-BUTTON.md), then power-cycle the TV. The
-rule that matters: existing system keys can be overwritten by `sdk`; missing ones
-cannot be created.
+Keep this folder. The TV only accepts an update signed with the same author certificate.
 
-On Tizen 8/9/10 the same result uses a native setter or temporary root (see the
-version table). The app install in Part 1 is identical.
+## Build it yourself
 
----
+Node.js 20 or later and Go 1.24 or later.
 
-## Part 3 — Optional: Spotify now-playing
+```sh
+./build.sh                    # app and setup programs into release/
+./build.sh app                # only the TV app, both builds, into app/dist
+node tools/preview.mjs        # the app in a browser on this computer
+node tools/check-feeds.mjs    # tests all news sources
+```
 
-1. Create a Spotify app at developer.spotify.com. Redirect URI:
-   `http://127.0.0.1:8795/callback`
-2. Run the bridge on a machine that stays on:
-   `SPOTIFY_CLIENT_ID=xxx python3 tools/spotify_service.py`
-3. Open `http://127.0.0.1:8795/login` once and approve.
-4. Play something in the TV's Spotify app. Full setup: [docs/spotify.md](docs/spotify.md).
+| Folder | Content |
+| --- | --- |
+| `app/src` | The TV app, plain JavaScript and CSS. `older` holds what only TVs up to Tizen 7 need |
+| `app/lang` | Translations. `en.json` lists the phrases, the other files translate them |
+| `app/news-sources.json` | The news sources |
+| `installer` | The setup program, written in Go |
+| `bridge` | The optional SmartThings bridge |
 
----
+Corrections to translations and news sources are welcome.
 
-## Part 4 — Manage the dock
+## Based on
 
-- **Add / remove:** Up → **Edit Home** → press **OK** on an app. A green dot
-  means it's on the dock. The dock holds 9.
-- **Reorder:** hold **OK** on a dock tile → Left/Right moves it → **OK** locks,
-  **Back** cancels.
-
-## Family photo wallpapers
-
-Clean Home can package personal photos as TV-ready 16:9 wallpapers without
-putting those photos in this repository. Put the photos you want to use in:
-
-~~~text
-~/Pictures/Clean Home/Family
-~~~
-
-The installer asks for this directory during setup. The terminal deploy script
-uses it automatically, or you can choose another directory:
-
-~~~bash
-CLEANHOME_FAMILY_DIR="/path/to/family-photos" tools/deploy-launcher.sh
-~~~
-
-Photos are converted into centered sharp images over a blurred version of the
-same photo, with thumbnails for the fast wallpaper picker. They are read into a
-temporary packaging directory and are never copied into the Git working tree.
-The launcher’s **Family carousel** setting can then rotate them with a slow
-cross-fade; its row shows **✓ On · 45 sec** when enabled.
-
----
-
-## Part 5 — Back up
-
-~~~bash
-tools/backup-tv.sh
-~~~
-
-Writes model/DUID, the app list, source, certificate, and a `RESTORE.md` to
-`~/Backups/cleanmysamsungtv/<date>/`. Run it **before** changing anything.
-
----
-
-## Part 6 — Undo everything (one step)
-
-~~~bash
-tools/revert.sh <TV-IP>
-~~~
-
-That single command:
-
-- restores the stock `/opt/dbspace/.app-context.db` (Home button → Samsung Home)
-- sets `db/appfw/home_appid`, `db/appfw/booting_appid_backup` and
-  `db/first_screen/type` back to their stock values (TV viewer / Smart Hub)
-- uninstalls Clean Home
-
-Then **power-cycle** the TV (unplug 10 s). Flags: `--skip-uninstall` keeps the
-app, `--stock-db PATH` if your stock DB isn't in `~/Backups`.
-
-If the stock DB can't be found, the script says so and leaves the Home key
-alone — restore it from your backup with `docs/HOME-BUTTON.md`.
-
----
-
-## What each Tizen version can do
-
-| Tizen | Year | Install app | Home button | Root |
-| --- | --- | --- | --- | --- |
-| 4.x / 5.x | 2019–20 | yes (web app) | untested | unknown |
-| **6.0** | **2021 (AU8000)** | **yes** | **yes — key_filter DB write, this repo** | **no** |
-| 6.5 | 2022 (QN90B) | yes | via root | yes (samsung-tv-root) |
-| 8.0 | 2023 | yes | via native setter / root | yes (samsung-tv-root) |
-| 9.0 / 10 | 2024–25 | yes | via native setter / root | yes (temporary root) |
-
-Published launchers and what they need:
-
-- [Zen TV](https://github.com/princepozo/zen-tv) — Tizen 4, a calm Apple-TV-style
-  web launcher; no root. The design reference for Clean Home's dock cards,
-  Controls popover and weather row.
-- [CleanFrame](https://github.com/nthnclrk/CleanFrame) — Tizen 9, native .NET/NUI,
-  temporary root, Home via `app_control_set_defapp` + vconf.
-- [quiet-tizen](https://github.com/jss8649/quiet-tizen) — Tizen 9, .NET, temporary
-  root inside the Bixby-promotion package.
-- [samsung-tv-root](https://github.com/chris-ritsen/samsung-tv-root) — QN90B (6.5)
-  and QN90F (9), model-specific kernel exploits.
-
-**This repo is the Tizen 6.0 path** — the one those projects didn't document.
-There is no root and no .NET helper, but the Home key is just a database row, so
-the button can be taken over without root.
-
----
-
-## Preview (no TV needed)
-
-~~~bash
-tools/preview.sh
-~~~
-
-Serves `apps/Launcher` at `http://127.0.0.1:8090/` and opens it in your browser.
-The launcher detects the missing Tizen APIs and falls back to demo data, so you can
-iterate layout, focus, wallpapers, Controls and weather without packaging.
-
-- `PORT=9000 tools/preview.sh` — different port
-- Edit `apps/Launcher/*` and refresh the browser; no `.wgt` build needed
-
-## More
-
-- [docs/SETUP.md](docs/SETUP.md) — the full walkthrough
-- [docs/HOME-BUTTON.md](docs/HOME-BUTTON.md) — Home-key write and restore
-- [docs/spotify.md](docs/spotify.md) — Spotify bridge
-- [docs/performance.md](docs/performance.md) — why focus is fast and Home is instant
-- [CLEANMYSAMSUNGTV.md](CLEANMYSAMSUNGTV.md) — the long-form guide and backup/restore model
+Clean Home started from the launcher in [DavidNgugi/samsung-tv-unlock](https://github.com/DavidNgugi/samsung-tv-unlock). The certificate part of the setup builds on [gifflet/tizen-cert-cli](https://github.com/gifflet/tizen-cert-cli). Everything else that is used here is listed in [THIRD-PARTY.md](THIRD-PARTY.md).

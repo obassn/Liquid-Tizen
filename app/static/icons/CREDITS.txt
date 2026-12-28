@@ -1,0 +1,2 @@
+playstation.png: from https://github.com/andrearicci93/vetro-icons (packs/vetro)
+MIT License, Copyright (c) 2026 Vetro contributors. Full text: https://github.com/andrearicci93/vetro-icons/blob/main/LICENSE

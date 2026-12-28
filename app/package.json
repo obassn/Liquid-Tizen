@@ -1,0 +1,14 @@
+{
+  "name": "clean-home",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "devDependencies": {
+    "acorn": "^8.19.2",
+    "esbuild": "^0.25.12",
+    "pe-library": "^2.0.3",
+    "resedit": "^3.1.1"
+  }
+}
