@@ -1,7 +1,6 @@
+# Actions > Release > Run workflow. Builds the version named in app/static/config.xml and publishes it.
 name: Release
-on:
-  push:
-    tags: ["v*"]
+on: workflow_dispatch
 permissions:
   contents: write
 jobs:
@@ -15,5 +14,9 @@ jobs:
         with: {go-version: "1.24"}
       - run: ./build.sh
         env: {REPO: "${{ github.repository }}"}
-      - run: gh release create "$GITHUB_REF_NAME" release/* --title "Clean Home ${GITHUB_REF_NAME#v}" --generate-notes
+      - name: Publish
         env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          version=$(sed -n 's/.*ns\/widgets" version="\([0-9.]*\)".*/\1/p' app/static/config.xml)
+          awk -v v="## $version" '$0==v{on=1;next} /^## /{on=0} on' CHANGELOG.md > notes.md
+          gh release create "v$version" release/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Clean Home $version" --notes-file notes.md

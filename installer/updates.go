@@ -101,6 +101,9 @@ func latestRelease() (*release, error) {
 	}
 	data, err := getURL(fmt.Sprintf(releaseURL, Repo), 10*time.Second)
 	if err != nil {
+		if strings.HasSuffix(err.Error(), "404") {
+			return nil, errors.New("There is no release on GitHub yet.")
+		}
 		return nil, errors.New("GitHub is not reachable. Check the internet connection.")
 	}
 	r := &release{}
