@@ -267,7 +267,7 @@ func (c *sdbConn) duid() (string, error) {
 }
 
 func (c *sdbConn) push(remote string, data []byte, progress func(done int)) error {
-	s, err := c.open("sync:", 3*time.Minute)
+	s, err := c.open("sync:", 3*time.Minute+time.Duration(len(data)>>18)*time.Second)
 	if err != nil {
 		return err
 	}
@@ -359,7 +359,9 @@ func explainFailure(code, reason string) error {
 	case strings.Contains(low, "author certificate not match"):
 		return errors.New("A version signed with another certificate is already on the TV. Delete the app on the TV, then install again.")
 	case strings.Contains(low, "certificate"):
-		return errors.New("The TV did not accept the certificate. Make a new certificate for this TV in the previous step.")
+		return errors.New("The TV did not accept the certificate. Make a new certificate for this TV and try again.")
+	case strings.Contains(low, "privilege"):
+		return errors.New("This app asks for rights that Samsung gives only to its partners. A TV does not accept it with a free certificate.")
 	case reason == "":
 		return fmt.Errorf("The TV refused the app (code %s). Its Tizen version may be too old.", code)
 	}

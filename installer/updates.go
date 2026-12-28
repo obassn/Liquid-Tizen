@@ -11,8 +11,6 @@ import (
 	"io"
 	"net"
 	"net/http"
-	"os"
-	"path/filepath"
 	"strings"
 	"time"
 )
@@ -190,33 +188,4 @@ func (s *server) forget(id string) {
 	}
 	s.tvs = keep
 	writeJSON("tvs.json", s.tvs)
-}
-
-// firstList fills the list once for users of the first versions, who have a certificate but no list.
-func (s *server) firstList() {
-	if _, err := os.Stat(filepath.Join(dataFolder(), "tvs.json")); err == nil || s.pick.IP == "" {
-		return
-	}
-	ip, _, err := splitAddress(s.pick.IP)
-	if err != nil {
-		return
-	}
-	c, port, err := s.dial(s.pick.IP)
-	if err != nil {
-		return
-	}
-	defer c.Close()
-	duid, err := c.duid()
-	if err != nil || loadCertificate(duid) == nil {
-		return
-	}
-	info, _ := askTV(ip, 3*time.Second)
-	info.IP, info.Port, info.DUID = ip, port, duid
-	if info.Name == "" {
-		info.Name = "Samsung TV"
-	}
-	_, version := askApp(info.IP)
-	s.Lock()
-	s.remember(info, version, s.pick)
-	s.Unlock()
 }

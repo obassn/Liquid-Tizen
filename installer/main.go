@@ -106,6 +106,7 @@ type server struct {
 	lastUse time.Time
 	stop    func() // running Samsung sign-in
 	tvs     []installed
+	app     *appPackage    // the .wgt picked under "Install another app"
 	ports   map[string]int // the port that answered last, by address
 }
 
@@ -210,7 +211,7 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 		Feeds  []feed  `json:"feeds"`
 		Client string  `json:"client"`
 	}
-	if r.Method == "POST" {
+	if r.Method == "POST" && r.URL.Path != "/api/package" {
 		json.NewDecoder(io.LimitReader(r.Body, 8<<20)).Decode(&in)
 	}
 	var out any = map[string]bool{"ok": true}
@@ -243,6 +244,21 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 		out, err = s.prepareBridge()
 	case "install":
 		err = s.start("install", s.install)
+	case "package":
+		var data []byte
+		if data, err = io.ReadAll(http.MaxBytesReader(w, r.Body, largestPackage)); err != nil {
+			err = errors.New("The file could not be read. It may be larger than 600 MB.")
+			break
+		}
+		var app *appPackage
+		if app, err = readPackage(data); err == nil {
+			s.Lock()
+			s.app = app
+			s.Unlock()
+			out = app
+		}
+	case "install-app":
+		err = s.start("install", s.installApp)
 	case "updates":
 		out = checkUpdates()
 	case "update":
@@ -270,7 +286,6 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) state() (any, error) {
-	s.firstList()
 	var sources, options json.RawMessage
 	a, err := files.ReadFile("bundle/news-sources.json")
 	if err != nil {
@@ -591,16 +606,19 @@ func unzip(data []byte) (map[string][]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	out := map[string][]byte{}
+	out, total := map[string][]byte{}, uint64(0)
 	for _, f := range z.File {
-		if f.FileInfo().IsDir() || !fs.ValidPath(f.Name) || f.UncompressedSize64 > 30<<20 {
+		if f.FileInfo().IsDir() {
 			continue
+		}
+		if total += f.UncompressedSize64; !fs.ValidPath(f.Name) || f.UncompressedSize64 > 2*largestPackage || total > 2*largestPackage {
+			return nil, errors.New("unexpected content")
 		}
 		r, err := f.Open()
 		if err != nil {
 			return nil, err
 		}
-		out[f.Name], err = io.ReadAll(io.LimitReader(r, 30<<20))
+		out[f.Name], err = io.ReadAll(io.LimitReader(r, int64(f.UncompressedSize64)+1))
 		r.Close()
 		if err != nil {
 			return nil, err
@@ -699,22 +717,8 @@ func (s *server) installOn(tv tvInfo, p choices, report func(int, string)) (stri
 	if err != nil {
 		return "", err
 	}
-	report(10, "Signing")
-	wgt, err := buildPackage(app, cert.Author, cert.Distributor)
-	if err != nil {
-		return "", err
-	}
-	// Older TVs want the list of allowed devices next to the package. Newer ones ignore it.
-	if len(cert.Profile) > 0 {
-		c.push(c.uploadFolder()+"/device-profile.xml", cert.Profile, nil)
-	}
-	done, output, err := c.install(id, wgt, func(percent int, text string) { report(10+percent*85/100, text) })
-	output = strings.TrimSpace(output)
-	if err != nil {
+	if output, err := c.deliver(id, app, cert, report); err != nil {
 		return output, err
-	}
-	if !done {
-		return output, errors.New("The TV gave no clear answer. Look for the app in the TV's app list. The answer is shown below.")
 	}
 	s.Lock()
 	s.remember(tv, version, p)

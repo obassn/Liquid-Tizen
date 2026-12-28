@@ -9,7 +9,7 @@ function esc(t) { return String(t == null ? "" : t).replace(/[&<>"']/g, function
 async function api(name, body) {
   var r, j;
   try {
-    r = await fetch("/api/" + name, { method: body ? "POST" : "GET", headers: { "X-Setup": token, "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+    r = await fetch("/api/" + name, { method: body ? "POST" : "GET", headers: { "X-Setup": token, "Content-Type": "application/json" }, body: body instanceof Blob ? body : body ? JSON.stringify(body) : undefined });
     j = await r.json();
   } catch (e) { throw Error("The setup program has stopped. Start it again."); }
   if (!r.ok) throw Error(j.error || "That did not work.");
@@ -183,10 +183,7 @@ var steps = [
     },
     bind: function () {
       $("#sign").onclick = function () { busy(this, "Waiting for Samsung…", async function () {
-        await api("samsung", {});
-        var job = await follow(function (j) { var s = $("#stage"); if (s) s.textContent = j.text; });
-        if (job.error) throw Error(job.error);
-        tv = await api("connect", { ip: pick.ip }); note = null; draw();
+        await certify(); draw();
       }); };
     } },
 
@@ -213,6 +210,13 @@ var steps = [
       return guideHTML(mine || { ip: tv ? tv.ip : "TV-ADDRESS", pick: pick }, null);
     }, bind: function () {} }
 ];
+// Signs in to Samsung and makes the certificate for the connected TV.
+async function certify() {
+  await api("samsung", {});
+  var job = await follow(function (j) { var s = $("#stage"); if (s) s.textContent = j.text; });
+  if (job.error) throw Error(job.error);
+  tv = await api("connect", { ip: pick.ip }); note = null;
+}
 // The steps for the Home button. state is what the setup saw on this TV, or null.
 function guideHTML(t, state) {
   var board = state && state.dashboard || "http://" + t.ip + ":8099/", name = t.pick.name;
@@ -241,7 +245,7 @@ var overview = false, news = null, seen = {}, looking = false;
 function older(a, b) { var x = a.split(".").map(Number), y = b.split(".").map(Number); for (var i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); return false; }
 function home() {
   overview = "list"; note = null; clearTimeout(timer);
-  document.getElementById("steps").innerHTML = ""; document.getElementById("tvs").hidden = true;
+  document.getElementById("steps").innerHTML = ""; document.getElementById("tvs").hidden = true; document.getElementById("apps").hidden = false;
   document.querySelector("section footer").hidden = true;
   paintHome(); page.scrollTop = 0; page.focus();
 }
@@ -273,6 +277,61 @@ async function guide(t) {
   async function again() { show(seen[t.id] || null, true); try { seen = await api("probe", {}); } catch (e) {} if (overview === "guide") show(seen[t.id] || null); }
   page.scrollTop = 0; again();
 }
+// ---- any other .wgt app
+var wgt = null, wgtDone = false;
+function apps() {
+  overview = "apps"; note = null; wgtDone = false; clearTimeout(timer);
+  document.getElementById("steps").innerHTML = ""; document.getElementById("apps").hidden = true; document.getElementById("tvs").hidden = !data.tvs.length;
+  document.querySelector("section footer").hidden = true;
+  paintApps(); page.scrollTop = 0; page.focus();
+}
+function paintApps() {
+  if (overview !== "apps") return;
+  var on = tv && tv.ready;
+  page.innerHTML = "<h1>Install another app</h1><p>Choose a .wgt file. It is signed with the certificate for your TV and installed. Only install apps from people you trust.</p>" +
+    "<h2>App</h2><label class='drop' id='drop'><input type='file' id='wgt' accept='.wgt'>" +
+    (wgt ? (wgt.icon ? "<img src='" + esc(wgt.icon) + "' alt='' width='56' height='56'>" : "") + "<span><b>" + esc(wgt.name) + "</b>" + (wgt.version ? "Version " + esc(wgt.version) : "") + (wgt.requires ? (wgt.version ? ", for" : "For") + " Tizen " + esc(wgt.requires) + " and later" : "") + "</span><em>Choose another file</em>" : "<span><b>Choose a .wgt file</b>or drop it here</span>") + "</label>" +
+    "<h2>TV</h2><div class='list' id='known'>" + data.tvs.map(function (t) { return '<button class="pick' + (on && tv.ip === t.ip ? " on" : "") + '" data-to="' + esc(t.port ? t.ip + ":" + t.port : t.ip) + '"><div><b>' + esc(t.name || t.model) + "</b><span>" + esc(t.model) + ", " + esc(t.ip) + "</span></div></button>"; }).join("") + "</div>" +
+    '<div class="row" style="margin-top:12px"><label class="field grow">' + (data.tvs.length ? "Another TV, by its IP address" : "IP address of the TV") + '<input id="to" inputmode="decimal" placeholder="192.168.1.50" value="' + esc(pick.ip) + '"></label><button id="link">Connect</button></div>' +
+    (on ? '<div class="message good">Connected to ' + esc(tv.name || tv.model) + (tv.tizen ? ", Tizen " + esc(tv.tizen) : "") + ". " + (tv.expires ? "Its certificate is valid until " + esc(tv.expires) + "." : "") + "</div>" : "") +
+    (on && !tv.expires ? '<h2>Certificate</h2><p>There is no certificate for this TV yet. Samsung issues it for free. Sign in on Samsung’s page, then come back here.</p><div class="row" style="margin-top:14px"><button id="sign" class="main">Sign in to Samsung</button><span id="stage"></span></div>' : "") +
+    '<div id="run"></div><div class="row" style="margin-top:22px"><button id="put" class="main"' + (wgt && on && tv.expires ? "" : " disabled") + ">" + (wgtDone ? "Install again" : "Install on the TV") + '</button><button id="leave">Back</button></div>' + noteBox();
+  $("#leave").onclick = function () { if (data.tvs.length) home(); else leaveHome(0); };
+  async function take(file) {
+    if (!file) return;
+    $("#drop").classList.add("wait"); tell(""); wgtDone = false; var bad = "";
+    try { wgt = null; wgt = await api("package", file); } catch (e) { bad = e.message; }
+    note = bad ? { text: bad } : null; paintApps();
+  }
+  $("#wgt").onchange = function () { take(this.files[0]); };
+  $("#drop").ondragover = function () { this.classList.add("over"); };
+  $("#drop").ondragleave = function () { this.classList.remove("over"); };
+  $("#drop").ondrop = function (e) { take(e.dataTransfer.files[0]); };
+  function reachTV(button, address) { busy(button, "Connecting…", async function () { tv = null; wgtDone = false; pick.ip = address; await saveNow(); var bad = null; try { tv = await api("connect", { ip: address }); await reload(); } catch (e) { bad = { text: e.message }; } note = bad; paintApps(); }); }
+  $("#link").onclick = function () { reachTV(this, $("#to").value.trim()); };
+  $("#to").onkeydown = function (e) { if (e.key === "Enter") $("#link").click(); };
+  $("#known").onclick = function (e) { var b = e.target.closest("[data-to]"); if (b) { $("#to").value = b.dataset.to; reachTV($("#link"), b.dataset.to); } };
+  if ($("#sign")) $("#sign").onclick = function () { busy(this, "Waiting for Samsung…", async function () { await certify(); paintApps(); }); };
+  $("#put").onclick = async function () {
+    page.querySelectorAll("button,input").forEach(function (b) { b.disabled = true; }); tell("");
+    $("#run").innerHTML = '<div class="bar"><i></i></div><p id="text"></p>';
+    var log = "";
+    try {
+      await api("install-app", {});
+      var job = await follow(function (j) { var i = $(".bar i"); if (i) { i.style.width = j.percent + "%"; $("#text").textContent = j.text; } });
+      if (job.error) { log = job.log; throw Error(job.error); }
+      wgtDone = true; note = { text: job.log, good: true };
+    } catch (e) { note = { text: e.message }; }
+    if (overview !== "apps") return;
+    paintApps();
+    if (log) $("#note").insertAdjacentHTML("beforeend", "<pre>" + esc(log) + "</pre>");
+    $("#note").scrollIntoView({ block: "nearest" });
+  };
+}
+document.getElementById("apps").onclick = apps;
+// A file dropped beside the field must not replace this page.
+["dragover", "drop"].forEach(function (n) { document.addEventListener(n, function (e) { e.preventDefault(); }); });
+
 async function check() { news = null; paintHome(); look(); try { news = await api("updates", {}); } catch (e) { news = { version: data.version, problem: e.message }; } if (overview === "list") paintHome(); }
 async function reload() { var fresh = await api("state"); data.tvs = fresh.tvs || []; }
 async function act(button, t) {
@@ -303,6 +362,7 @@ function reach() { var i = 0; while (i < steps.length - 1 && steps[i].ok()) i++;
 function frame() {
   if (overview) return;
   var far = reach();
+  document.getElementById("apps").hidden = !pick.accepted;
   document.getElementById("steps").innerHTML = steps.map(function (s, i) { return '<li><button data-step="' + i + '" class="' + (i === step ? "now" : i < far ? "done" : "") + '"' + (i > far ? " disabled" : "") + (i === step ? ' aria-current="step"' : "") + "><i>" + (i < far && i !== step ? "✓" : i + 1) + "</i><span>" + s.name + "</span></button></li>"; }).join("");
   back.style.visibility = step ? "" : "hidden";
   var ok = steps[step].ok();

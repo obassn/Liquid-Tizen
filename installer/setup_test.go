@@ -259,6 +259,84 @@ func TestCertificateAndInstall(t *testing.T) {
 	}
 }
 
+func TestInstallAnotherApp(t *testing.T) {
+	t.Setenv("CLEANHOME_DATA", t.TempDir())
+	samsung := fakeSamsung(t)
+	defer samsung.Close()
+	samsungAPI = samsung.URL
+	cert, err := requestCertificate(samsungSession{"token", "user", ""}, "CleanHome", testDUID, nil, func(string) {})
+	if err != nil {
+		t.Fatal(err)
+	}
+	saveCertificate(testDUID, cert)
+	pack := func(content map[string]string) []byte {
+		var out bytes.Buffer
+		z := zip.NewWriter(&out)
+		for name, text := range content {
+			w, _ := z.Create(name)
+			io.WriteString(w, text)
+		}
+		z.Close()
+		return out.Bytes()
+	}
+	const config = `<widget xmlns="http://www.w3.org/ns/widgets" xmlns:tizen="http://tizen.org/ns/widgets" version="2.1"><tizen:application id="%s.Main" package="%s" required_version="%s"/><icon src="i/a.png"/><name>Tea &amp; Co</name></widget>`
+	good := map[string]string{"config.xml": "\xef\xbb\xbf" + fmt.Sprintf(config, "OtherApp01", "OtherApp01", "6.0"), "index.html": "hi", "js/ü a.js": "1",
+		"i/a.png": "\x89PNG\r\n\x1a\n", "author-signature.xml": "old", "signature1.xml": "old", "signature2.xml": "old", "js/signature1.xml": "mine"}
+
+	tv := &fakeTV{answer: goodAnswer, got: map[string][]byte{}}
+	l, _ := net.Listen("tcp", "127.0.0.1:0")
+	defer l.Close()
+	go tv.serve(l)
+	tvPorts = []int{l.Addr().(*net.TCPAddr).Port}
+	app, err := readPackage(pack(good))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if app.Name != "Tea & Co" || app.Version != "2.1" || !strings.HasPrefix(app.Icon, "data:image/png") {
+		t.Fatalf("%+v", app)
+	}
+	s := &server{tv: tvInfo{IP: "127.0.0.1", DUID: testDUID, Tizen: "9.0"}, app: app}
+	for range 2 { // the package can be installed again
+		if text, err := s.installApp(func(int, string) {}); err != nil || text != "Tea & Co 2.1 is on the TV." {
+			t.Fatal(text, err)
+		}
+	}
+	if !strings.HasPrefix(tv.asked[0], "shell:0 vd_appinstall OtherApp01 ") || len(s.tvs) != 0 {
+		t.Fatal(tv.asked, s.tvs)
+	}
+	wgt := tv.got["/home/owner/share/tmp/sdk_tools/setup.wgt"]
+	if path := os.Getenv("KEEP_OTHER_WGT"); path != "" {
+		os.WriteFile(path, wgt, 0o600)
+	}
+	got, err := unzip(wgt)
+	if err != nil || len(got) != 7 || got["signature2.xml"] != nil || string(got["js/signature1.xml"]) != "mine" || string(got["config.xml"]) != good["config.xml"] {
+		t.Fatal(err, len(got))
+	}
+	if bytes.Contains(got["author-signature.xml"], []byte("old")) || strings.Count(string(got["signature1.xml"]), "<Reference ") != len(got) {
+		t.Fatal("signatures")
+	}
+
+	s.tv.Tizen = "5.5"
+	if _, err = s.installApp(func(int, string) {}); err == nil || !strings.Contains(err.Error(), "needs Tizen 6.0") {
+		t.Fatal(err)
+	}
+	s.tv = tvInfo{IP: "127.0.0.1", DUID: "OTHERTV12345"}
+	if _, err = s.installApp(func(int, string) {}); err == nil || !strings.Contains(err.Error(), "no valid certificate") {
+		t.Fatal(err)
+	}
+	for want, data := range map[string][]byte{
+		"not a complete":     []byte("no zip"),
+		".tpk":               pack(map[string]string{"tizen-manifest.xml": ""}),
+		"config.xml is miss": pack(map[string]string{"index.html": ""}),
+		"no valid Tizen":     pack(map[string]string{"config.xml": fmt.Sprintf(config, "a", "x; reboot", "2.3")}),
+		"unexpected content": pack(map[string]string{"../up": "", "config.xml": ""}),
+	} {
+		if _, err := readPackage(data); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: %v", want, err)
+		}
+	}
+}
+
 // With Vetro the TV only trusts itself: port 26101 closes at once and Vetro's port answers.
 func TestRootedTV(t *testing.T) {
 	t.Setenv("CLEANHOME_DATA", t.TempDir())
@@ -352,6 +430,10 @@ func TestFakeTV(t *testing.T) {
 	}
 	saveCertificate(testDUID, cert)
 	go http.ListenAndServe("127.0.0.1:8001", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.Contains(r.URL.Path, "applications") {
+			http.NotFound(w, r)
+			return
+		}
 		fmt.Fprint(w, `{"device":{"name":"Living room TV","modelName":"EXAMPLE55","developerMode":"1","developerIP":"192.168.1.20"}}`)
 	}))
 	l, err := net.Listen("tcp", "127.0.0.1:26101")

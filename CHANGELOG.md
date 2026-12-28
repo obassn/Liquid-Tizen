@@ -1,7 +1,8 @@
 # Changes
 
-## 1.2.0
+## 1.3.0
 
+- Install another app: choose any .wgt file, and the setup signs it with the certificate for your TV and installs it
 - The setup shows the steps for the Home button at any time, and checks them on your TV
 - TVs with Vetro are recognised. The setup finds them although their Host PC IP is 127.0.0.1, and says which switch is missing if they do not answer
 - An own port can be entered with the address, for example 192.168.1.50:26201

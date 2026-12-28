@@ -53,6 +53,12 @@ The programs are not code-signed. `SHA256SUMS.txt` holds their checksums, and yo
 
 Optional. This needs [Vetro](https://github.com/andrearicci93/vetro), a separate project that requires root access and works only on some models and firmware versions. The last step of the setup explains it, and "Home button" next to your TV shows the steps again and checks them.
 
+### Other apps
+
+"Install another app" in the setup installs any `.wgt` file. The setup removes the old signature, signs the app with the certificate for your TV and installs it. Clean Home itself is not needed for this. Only install apps from people you trust.
+
+Two kinds of apps do not work: apps with rights that Samsung gives only to its partners, and `.tpk` packages. If the same app is already on the TV with another signature, delete it there first.
+
 ### Updates
 
 Start the setup again. It remembers your TVs, shows whether a new version is out, and installs it with one click. Settings you changed on the TV stay. TVs with Vetro have 127.0.0.1 as Host PC IP. Keep it, and turn on "Allow SDB from the local network" in Vetro's dashboard. The setup then reaches the TV on port 26201.
