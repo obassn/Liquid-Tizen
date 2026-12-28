@@ -10,7 +10,7 @@
 ## What it does
 
 - **Apps.** A dock you arrange yourself, all apps, and your console and HDMI inputs one press away.
-- **News.** World news at the start. Add any of 121 sources from 42 countries and 7 topics, or your own RSS feed. Articles open on the TV.
+- **News.** World news at the start. Add any of 126 sources from 42 countries and 7 topics, or your own RSS feed. Articles open on the TV.
 - **Weather.** Current weather, hours and seven days, from the national weather service you choose.
 - **Where to watch.** Search a film or series and see which service has it in your country. One press opens the app.
 - **Stocks.** Live charts, follow lists and headlines.
