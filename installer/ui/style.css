@@ -116,3 +116,25 @@ details{margin-top:18px}summary{cursor:pointer;font-weight:500}
 .notes{white-space:pre-line;color:var(--soft);font-size:13.5px;max-height:170px;overflow:auto;margin:8px 0}
 #updateBtn{color:var(--good)}
 #updateBtn svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+/* TV panel polish: hero glow, status badge, action tiles */
+.tvpanel{max-width:780px}
+.tvhero{display:flex;align-items:center;gap:26px;margin-bottom:8px}
+.tvglow{flex:none;position:relative;display:grid;place-items:center;width:150px;height:112px}
+.tvglow::before{content:"";position:absolute;inset:-22% -12%;background:radial-gradient(closest-side,var(--accent),transparent 70%);opacity:.2;filter:blur(10px)}
+.tvglow .tvart{width:150px;height:112px;position:relative}
+.tvtitle h1{margin:6px 0 3px}
+.tvtitle .sub{color:var(--soft);font-weight:300;font-size:15px}
+.badge{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:500;padding:3px 11px;border-radius:999px;border:1px solid var(--line)}
+.badge::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.badge.ok{color:var(--good);background:#1d5b4733}
+.badge.bad{color:var(--bad);background:#7d233833}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(205px,1fr));gap:12px;margin-top:6px}
+.tiles.small{grid-template-columns:repeat(auto-fit,minmax(175px,1fr))}
+.tile{display:flex;align-items:center;gap:14px;text-align:left;padding:15px 17px;border-radius:18px;border:1px solid var(--line);background:var(--fill);width:100%}
+.tile:hover:not(:disabled){background:#ffffff26;border-color:#ffffff66}
+.tile.main{background:linear-gradient(#fff,#eef0ff);color:#1c1f48;border-color:#fff;box-shadow:0 8px 22px #0b0c3044}
+.tile.main:hover:not(:disabled){background:#fff}
+.tile .ti{width:26px;height:26px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;opacity:.92}
+.tile b{font-weight:500;display:block;font-size:15.5px}
+.tile em{font-style:normal;font-weight:300;font-size:13px;opacity:.72}

@@ -317,16 +317,22 @@ async function tvInfo(t) {
   document.getElementById("steps").innerHTML = ""; document.querySelector("section footer").hidden = true;
   var s = seen[t.id] || {}, dec = decodeModel(t.model), v = s.tizen || t.tizen || "";
   var due = data.appVersion && t.version && older(t.version, data.appVersion);
-  var facts = [["Model", t.model || "—"], ["Screen", dec.size ? dec.size + '"' : "—"], ["Year", dec.year || "—"], ["Tizen", v || "—"], ["Root", rootedTV(s) ? "Rooted" : "Not rooted"], ["Clean Home", t.version ? "Installed · " + t.version : "Not installed"]];
-  page.innerHTML = '<div class="tvhero">' + TV_SVG + '<div><h1>' + esc(t.name || t.model || t.ip) + '</h1><p class="eyebrow">' + esc(dec.tier || "Samsung TV") + (v ? "　/　Tizen " + esc(v) : "") + '</p></div></div>' +
+  var online = s.on !== false, rooted = rootedTV(s);
+  var ic = { up: '<path d="M12 3v11m0 0 4-4m-4 4-4-4M5 20h14"/>', home: '<path d="M4 11 12 4l8 7M6 10v9h5v-6h2v6h5v-9"/>', trash: '<path d="M5 7h14M10 7V5h4v2m-1 0v11H9V7"/>', edit: '<path d="M5 19h4L19 9l-4-4L5 15v4z"/>', ex: '<path d="M4 8h16M4 16h16"/><circle cx="9" cy="8" r="2.2"/><circle cx="15" cy="16" r="2.2"/>' };
+  function tile(go, icon, title, sub, main) { return '<button class="tile' + (main ? " main" : "") + '" data-go="' + go + '"><svg viewBox="0 0 24 24" class="ti">' + icon + "</svg><span><b>" + esc(title) + "</b><em>" + esc(sub) + "</em></span></button>"; }
+  var facts = [["Model", t.model || "—"], ["Screen", dec.size ? dec.size + '"' : "—"], ["Year", dec.year || "—"], ["Tizen", v || "—"], ["Root", rooted ? "Rooted" : "Not rooted"], ["App", t.version || "Not installed"], ["IP address", t.ip || "—"], ["Status", online ? (s.port ? "Connected" : "Online") : "Offline"]];
+  page.innerHTML = '<div class="tvpanel"><div class="tvhero"><div class="tvglow">' + TV_SVG + '</div><div class="tvtitle"><span class="badge ' + (online ? "ok" : "bad") + '">' + (online ? "Online" : "Offline") + "</span><h1>" + esc(t.name || t.model || t.ip) + '</h1><p class="sub">' + esc(dec.tier || "Samsung TV") + (v ? " · Tizen " + esc(v) : "") + "</p></div></div>" +
     '<div class="facts">' + facts.map(function (f) { return '<div><span>' + esc(f[0]) + '</span><b>' + esc(String(f[1])) + "</b></div>"; }).join("") + "</div>" +
-    (s.on === false ? '<div class="message" style="margin-top:14px">The TV is off or has a new address. It is found again when it is on.</div>' : "") +
-    (t.version && due ? '<div class="message good" style="margin-top:14px">A newer app (' + esc(data.appVersion) + ") is ready to install.</div>" : "") +
+    (!online ? '<div class="message" style="margin-top:16px">The TV is off or has a new address. It is found again when it is on.</div>' : "") +
+    (t.version && due ? '<div class="message good" style="margin-top:16px">A newer app (' + esc(data.appVersion) + ") is ready to install.</div>" : "") +
     '<div class="run" style="margin-top:14px"></div>' +
-    '<div class="row" style="margin-top:16px">' +
-    (t.version ? '<button data-go="update" class="' + (due ? "main" : "") + '">' + (due ? "Update app to " + esc(data.appVersion) : "Reinstall app") + "</button>" : '<button data-go="install" class="main">Install Clean Home</button>') +
-    '<button data-go="guide">Home &amp; startup</button><button data-go="debloat">Debloat</button></div>' +
-    "<h2>Customize</h2><div class=\"row\"><button data-go=\"edit\">Name &amp; icon</button><button data-go=\"extras\">Extras: SmartThings, Spotify</button></div>" + noteBox();
+    '<div class="tiles" style="margin-top:18px">' +
+    tile(t.version ? "update" : "install", ic.up, t.version ? (due ? "Update app" : "Reinstall app") : "Install Clean Home", t.version ? (due ? "To version " + (data.appVersion || "") : "Version " + t.version) : "Set it up on this TV", due || !t.version) +
+    tile("guide", ic.home, "Home & startup", "Home button, root, boot app") +
+    tile("debloat", ic.trash, "Debloat", "Remove apps, stop tracking") + "</div>" +
+    '<h2>Customize</h2><div class="tiles small">' +
+    tile("edit", ic.edit, "Name & icon", "Rename, change the icon") +
+    tile("extras", ic.ex, "Extras", "SmartThings, Spotify") + "</div>" + noteBox() + "</div>";
   page.focus();
   var addr = t.port ? t.ip + ":" + t.port : t.ip;
   function openWizard(stepIdx) {
@@ -377,12 +383,14 @@ function tvCrumb(t) {
 }
 function tabnav(tabs, active) { return '<div class="tabs">' + tabs.map(function (x) { return '<button data-tab="' + x[0] + '" class="' + (x[0] === active ? "now" : "") + '">' + esc(x[1]) + "</button>"; }).join("") + "</div>"; }
 var launchBtn = '<div class="row" style="margin-top:12px"><button id="launchnow" class="main">Open on the TV</button><span id="launchrun" style="margin-left:12px"></span></div>';
-function homeTab(t, ver, early, v) {
+function homeTab(t, ver, early, v, rooted) {
   if (early) return '<div class="message">On Tizen 5.5 the physical Home button is routed by a protected, root-only system database. It cannot be truly reassigned without rooting the TV, and the old command tricks are blocked on current firmware.</div>' +
     "<h2>Without root: the watcher</h2><p>The reliable non-root way is to reopen Clean Home whenever the TV returns to Samsung Home. The button below does it now; a remote shortcut or SmartThings routine can trigger it too. Samsung Home may flash first — it is a bounce, not a true remap. Nothing on the TV is changed, so there is nothing to revert.</p>" + launchBtn +
-    '<p style="margin-top:14px;font-size:14px;opacity:.7">For a real remap and a clean boot-into-app, see the <b>Root</b> tab.</p>';
-  return "<p>On Tizen " + esc(v) + " the Home-button target is set through an existing compatible Vetro service. Use the controls below; the undo restores the previous Home behaviour.</p>" +
-    '<div id="panel" role="status">Checking TV capabilities…</div><h2>Open Clean Home now</h2>' + launchBtn;
+    '<p style="margin-top:14px;font-size:14px;opacity:.7">For a real remap and a clean boot-into-app, set up root on tab 1.</p>';
+  if (!rooted) return '<div class="message">To remap the Home button on Tizen ' + esc(v) + " you need root and the Vetro service. Set that up on the <b>Root</b> tab (step 1) first — then come back here.</div>" +
+    "<h2>Open Clean Home now</h2><p>Meanwhile, this opens the launcher without root.</p>" + launchBtn;
+  return "<p>On Tizen " + esc(v) + " the Home-button target is set through the Vetro service. Use the controls below; the undo restores the previous Home behaviour.</p>" +
+    '<div id="panel" role="status">Checking the Vetro dashboard…</div><h2>Open Clean Home now</h2>' + launchBtn;
 }
 function rootTab(t, ver, early, v) {
   return "<h2>Root with Vetro</h2><p>" + link("https://github.com/andrearicci93/vetro", "Vetro") + " lets Clean Home control the Home button and the startup app through system settings. It needs root and runs on roughly Tizen 6–9. It is <b>not</b> available on Tizen 5.5.</p>" +
@@ -441,11 +449,11 @@ async function showPanel(t,cleanup){
 async function guide(t, tab) {
   overview = "guide"; selectedTV = t.id; note = null; clearTimeout(timer); page.scrollTop = 0;
   document.getElementById("steps").innerHTML = ""; document.querySelector("section footer").hidden = true;
-  tab = tab || "home";
+  var rooted = rootedTV(seen[t.id]);
+  tab = tab || (rooted ? "home" : "root");
   var v = (seen[t.id] && seen[t.id].tizen) || t.tizen || "", ver = parseFloat(v) || 0, early = ver > 0 && ver < 6, addr = t.port ? t.ip + ":" + t.port : t.ip;
-  var body = tab === "root" ? rootTab(t, ver, early, v) : tab === "startup" ? startupTab(t, ver, early, v) : homeTab(t, ver, early, v);
-  page.innerHTML = tvCrumb(t) + "<h1>Home &amp; startup</h1>" + tabnav([["home", "Home button"], ["root", "Root"], ["startup", "Startup"]], tab) + '<div class="sub">' + body + "</div>" + noteBox();
-  $("#toTV").onclick = function () { tvInfo(t); };
+  var body = tab === "root" ? rootTab(t, ver, early, v) : tab === "startup" ? startupTab(t, ver, early, v) : homeTab(t, ver, early, v, rooted);
+  page.innerHTML = "<h1>Home &amp; startup</h1>" + tabnav([["root", "1 · Root"], ["home", "2 · Home button"], ["startup", "3 · Startup"]], tab) + '<div class="sub">' + body + "</div>" + noteBox();
   page.querySelectorAll("[data-tab]").forEach(function (b) { b.onclick = function () { guide(t, b.dataset.tab); }; });
   wireLaunch(t, addr);
   if (tab === "home" && !early) await showPanel(t, false);
@@ -472,8 +480,7 @@ async function debloatPage(t, tab) {
   tab = tab || "remove";
   var addr = t.port ? t.ip + ":" + t.port : t.ip, v = (seen[t.id] && seen[t.id].tizen) || t.tizen || "";
   function shell(body) {
-    page.innerHTML = tvCrumb(t) + "<h1>Debloat</h1>" + tabnav([["remove", "Remove apps"], ["privacy", "Privacy"], ["tips", "Tips"]], tab) + '<div class="sub">' + body + "</div>" + noteBox();
-    $("#toTV").onclick = function () { tvInfo(t); };
+    page.innerHTML = "<h1>Debloat</h1>" + tabnav([["remove", "Remove apps"], ["privacy", "Privacy"], ["tips", "Tips"]], tab) + '<div class="sub">' + body + "</div>" + noteBox();
     page.querySelectorAll("[data-tab]").forEach(function (b) { b.onclick = function () { debloatPage(t, b.dataset.tab); }; });
     paintSide();
   }
