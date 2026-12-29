@@ -6,8 +6,16 @@
 <title>Clean Home Setup</title>
 <link rel="icon" href="icons/home.png">
 <link rel="stylesheet" href="style.css">
-</head>
+<link rel="stylesheet" href="glass.css"></head>
 <body>
+<header id="titlebar"><span class="dragname">Clean Home <em>/</em> Setup</span><button id="preferences" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg></button><button id="mini" aria-label="Minimize"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button><button id="maxi" aria-label="Maximize or restore"><svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="3"/></svg></button><button id="closeWindow" aria-label="Close"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg></button></header>
+<dialog id="settings"><form method="dialog"><button class="plain" aria-label="Close settings">×</button></form><h1>Settings</h1>
+<label class="check"><input id="contrast" type="checkbox">Reduce transparency</label>
+<label class="check"><input id="motion" type="checkbox">Reduce motion</label>
+<label class="check"><input id="auto" type="checkbox">Check for updates at launch</label>
+<h2>Software updates</h2><p id="build"></p><p id="updateStatus" role="status"></p><div class="row"><button id="checkNow">Check now</button><button id="download" class="main" hidden>Download update</button></div></dialog>
+<dialog id="approval"><h2 id="actionName"></h2><p id="actionText"></p><form method="dialog" class="row"><button value="cancel" autofocus>Cancel</button><button value="apply" class="main">Confirm</button></form></dialog>
+<div id="alert" role="status" hidden></div>
 <div class="sky" aria-hidden="true"></div>
 <main>
   <aside class="glass">
@@ -15,13 +23,13 @@
     <ol id="steps"></ol>
     <button id="tvs" class="plain" hidden>Your TVs</button>
     <button id="apps" class="plain" hidden>Install another app</button>
-    <button id="quit" class="plain">Close setup</button>
+    <button id="quit" hidden class="plain">Close setup</button>
   </aside>
   <section class="glass">
     <div id="page" tabindex="-1"></div>
     <footer><p id="hint" role="status"></p><button id="back">Back</button><button id="next" class="main">Continue</button></footer>
   </section>
 </main>
-<script src="setup.js"></script>
+<script src="window.js"></script><script src="setup.js"></script>
 </body>
 </html>

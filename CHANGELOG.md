@@ -1,5 +1,12 @@
 # Changes
 
+## 1.6.0
+
+- Desktop window with custom controls, glass styling, and options to reduce motion and transparency.
+- Home, boot and cleanup options for a verified TV with a compatible Vetro service. Stock models get manual settings guidance.
+- Check for stable GitHub updates and verify the desktop download before opening it.
+- Native builds for Windows, Linux x64 and arm64, and both Mac architectures.
+
 ## 1.3.0
 
 - Install another app: choose any .wgt file, and the setup signs it with the certificate for your TV and installs it

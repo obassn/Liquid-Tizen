@@ -129,7 +129,7 @@ func (s *server) connect(address string) (any, error) {
 	caps := c.capability()
 	info.IP, info.Port, info.Tizen, info.HasProof = ip, port, caps["platform_version"], true
 	var major, minor int
-	if fmt.Sscanf(info.Tizen, "%d.%d", &major, &minor); info.Tizen != "" && major < 5 {
+	if fmt.Sscanf(info.Tizen, "%d.%d", &major, &minor); info.Tizen != "" && (major < 5 || (major == 5 && minor < 5)) {
 		return nil, fmt.Errorf("This TV runs Tizen %s. The launcher needs Tizen 5.5 or later.", info.Tizen)
 	}
 	if info.Name == "" {
@@ -148,6 +148,7 @@ func (s *server) connect(address string) (any, error) {
 }
 
 type tvState struct {
+	Tizen     string `json:"tizen"`
 	On        bool   `json:"on"`
 	Rooted    bool   `json:"rooted"` // Host PC IP is 127.0.0.1
 	HostIP    string `json:"hostIP"`
@@ -180,6 +181,7 @@ func (s *server) probe() map[string]tvState {
 				// Another TV may have this address by now.
 				if duid, err := c.duid(); err == nil && tvID(duid) == t.ID {
 					state.On, state.Port = true, port
+					state.Tizen = c.capability()["platform_version"]
 				}
 				c.Close()
 			}

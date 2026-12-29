@@ -145,6 +145,13 @@ func main() {
 	readJSON("choices.json", &s.pick)
 	readJSON("secrets.json", &s.keep)
 	readJSON("tvs.json", &s.tvs)
+	if os.Getenv("CLEANHOME_PORT") == "" {
+		if err := desktop(s); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
 	port := os.Getenv("CLEANHOME_PORT")
 	if port == "" {
 		port = "0"
@@ -155,9 +162,7 @@ func main() {
 		os.Exit(1)
 	}
 	address := "http://" + listener.Addr().String() + "/#" + s.token
-	if os.Getenv("CLEANHOME_PORT") == "" {
-		openWindow(address)
-	}
+
 	fmt.Println("Clean Home Setup is open in your browser. If not, open this address:")
 	fmt.Println(address)
 	go func() {
@@ -259,6 +264,27 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 		}
 	case "install-app":
 		err = s.start("install", s.installApp)
+	case "panel":
+		var d dashboardClient
+		if d, err = s.panel(in.ID); err == nil {
+			out, err = d.inspect()
+		}
+	case "panel-action":
+		if r.Method != "POST" {
+			http.Error(w, "POST required", 405)
+			return
+		}
+		err = s.start("panel", func(report func(int, string)) (string, error) {
+			report(10, "Verifying the TV")
+			d, e := s.panel(in.ID)
+			if e != nil {
+				return "", e
+			}
+			report(35, "Waiting for the TV")
+			return d.change(in.Query, in.Client)
+		})
+	case "get-setup":
+		err = s.start("download", downloadSetup)
 	case "updates":
 		out = checkUpdates()
 	case "update":
@@ -739,33 +765,4 @@ func openBrowser(address string) {
 	default:
 		exec.Command("xdg-open", address).Start()
 	}
-}
-
-// openWindow prefers a browser window without tabs, so the setup looks like a program.
-func openWindow(address string) {
-	var try []string
-	switch runtime.GOOS {
-	case "windows":
-		for _, base := range []string{os.Getenv("ProgramFiles(x86)"), os.Getenv("ProgramFiles"), os.Getenv("LocalAppData")} {
-			try = append(try, filepath.Join(base, `Microsoft\Edge\Application\msedge.exe`), filepath.Join(base, `Google\Chrome\Application\chrome.exe`))
-		}
-	case "darwin":
-		try = []string{"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge"}
-	default:
-		for _, name := range []string{"google-chrome", "chromium", "chromium-browser", "microsoft-edge"} {
-			if path, err := exec.LookPath(name); err == nil {
-				try = append(try, path)
-			}
-		}
-	}
-	for _, path := range try {
-		if _, err := os.Stat(path); err != nil {
-			continue
-		}
-		cmd := exec.Command(path, "--app="+address, "--window-size=1240,860", "--no-first-run")
-		if cmd.Start() == nil {
-			return
-		}
-	}
-	openBrowser(address)
 }

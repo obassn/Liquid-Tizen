@@ -1,9 +1,10 @@
 // Adds the icon and the version details to the Windows program.
 import {readFileSync,writeFileSync} from "node:fs";
+import {pathToFileURL} from "node:url";
 import {createRequire} from "node:module";
 const require=createRequire(new URL("../app/package.json",import.meta.url));
-const {NtExecutable,NtExecutableResource}=await import(require.resolve("pe-library").replace(/cjs|_cjs/,m=>m));
-const ResEdit=await import(require.resolve("resedit"));
+const {NtExecutable,NtExecutableResource}=await import(pathToFileURL(require.resolve("pe-library")).href);
+const ResEdit=await import(pathToFileURL(require.resolve("resedit")).href);
 const [,,file,version]=process.argv,exe=NtExecutable.from(readFileSync(file)),res=NtExecutableResource.from(exe);
 const icon=ResEdit.Data.IconFile.from(readFileSync(new URL("../installer/setup.ico",import.meta.url)));
 ResEdit.Resource.IconGroupEntry.replaceIconsForResource(res.entries,1,1033,icon.icons.map(i=>i.data));

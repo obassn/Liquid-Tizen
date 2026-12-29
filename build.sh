@@ -1,6 +1,6 @@
 #!/bin/sh
-# Builds the TV app and the setup programs. Needs Node.js 20+ and Go 1.24+.
-# ./build.sh          everything into release/
+# Builds the TV app and the setup programs. Needs Node.js 20+ and Go 1.26+.
+# ./build.sh          desktop builds for this host into release/
 # ./build.sh app      only the TV app, both versions, into app/dist
 set -e
 cd "$(dirname "$0")"
@@ -20,14 +20,51 @@ node tools/options.mjs > installer/bundle/options.json
 for kind in new old; do (cd installer/bundle/app-$kind && zip -qrX9 ../../../release/app-$kind.zip .); done
 
 cd installer
-go vet ./...
-one() {
-  CGO_ENABLED=0 GOOS=$1 GOARCH=$2 go build -trimpath -ldflags "-s -w $4 -X main.Version=$VERSION -X main.Repo=$REPO" -o "../release/$3" .
+tags=desktop,production
+if [ "$(go env GOOS)" = linux ]; then tags="$tags,webkit2_41"; fi
+go vet -tags "$tags" ./...
+go test -tags "$tags" ./...
+build() {
+  CGO_ENABLED=$1 GOOS=$2 GOARCH=$3 go build -tags "$tags" -trimpath -ldflags "-s -w $5 -X main.Version=$VERSION -X main.Repo=$REPO" -o "../release/$4" .
 }
-one windows amd64 CleanHomeSetup-Windows.exe "-H windowsgui"
-one darwin arm64 CleanHomeSetup-macOS-AppleSilicon
-one darwin amd64 CleanHomeSetup-macOS-Intel
-one linux amd64 CleanHomeSetup-Linux-x64
-one linux arm64 CleanHomeSetup-Linux-arm64
-cd .. && node tools/exe-icon.mjs release/CleanHomeSetup-Windows.exe "$VERSION"
-(cd release && sha256sum app-*.zip Clean* > SHA256SUMS.txt && ls -l)
+case "$(go env GOOS)" in
+  darwin)
+    for arch in arm64 amd64; do
+      label=AppleSilicon; [ "$arch" = amd64 ] && label=Intel
+      bundle="Clean Home.app"
+      mkdir -p "../release/$bundle/Contents/MacOS"
+      build 1 darwin "$arch" "$bundle/Contents/MacOS/CleanHome" ""
+      (
+        cd ../release
+        cat > "$bundle/Contents/Info.plist" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+<key>CFBundleName</key><string>Clean Home</string>
+<key>CFBundleExecutable</key><string>CleanHome</string>
+<key>CFBundleIdentifier</key><string>io.github.obassn.cleanhome</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleVersion</key><string>$VERSION</string>
+<key>CFBundleShortVersionString</key><string>$VERSION</string>
+<key>NSHighResolutionCapable</key><true/>
+</dict></plist>
+EOF
+        codesign --force --sign - "$bundle"
+        ditto -c -k --keepParent "$bundle" "CleanHomeSetup-macOS-$label.zip"
+      )
+    done
+    ;;
+  linux)
+    case "$(go env GOARCH)" in
+      amd64)
+        build 1 linux amd64 CleanHomeSetup-Linux-x64 ""
+        build 0 windows amd64 CleanHomeSetup-Windows.exe "-H windowsgui"
+        (cd .. && node tools/exe-icon.mjs release/CleanHomeSetup-Windows.exe "$VERSION")
+        ;;
+      arm64) build 1 linux arm64 CleanHomeSetup-Linux-arm64 "";;
+    esac
+    ;;
+  windows)
+    build 0 windows amd64 CleanHomeSetup-Windows.exe "-H windowsgui"
+    (cd .. && node tools/exe-icon.mjs release/CleanHomeSetup-Windows.exe "$VERSION")
+    ;;
+esac

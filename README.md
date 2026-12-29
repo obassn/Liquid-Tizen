@@ -30,12 +30,14 @@ The headlines, films and prices in these pictures are made up.
 
 ## Install
 
+Setup 1.6 uses a frameless desktop window with the platform webview. See [TV controls and compatibility](docs/controls.md) for what each TV supports.
+
 You need a Samsung TV with Tizen 5.5 or later (2020 and newer), a computer in the same network and a free Samsung account.
 
 1. Download the setup for your computer from the **Releases** page.
 2. Start it and follow the nine steps. It takes about ten minutes.
 
-![The setup program](docs/screenshots/setup.jpg)
+![The setup program](docs/screenshots/desktop-1.6.png)
 
 The setup finds your TV, lets you choose name, icon, language, place and news, gets the certificate from Samsung, and installs the app. Tizen Studio is not needed.
 
@@ -43,15 +45,15 @@ There are two builds of the app. The setup reads the Tizen version of your TV an
 
 | System | File | First start |
 | --- | --- | --- |
-| Windows 10, 11 | `CleanHomeSetup-Windows.exe` | Windows may warn about an unknown publisher. Choose More info, then Run anyway. |
-| macOS | `CleanHomeSetup-macOS-AppleSilicon` or `-Intel` | In Terminal: `chmod +x` the file, then `xattr -d com.apple.quarantine` the file, then start it. |
-| Linux | `CleanHomeSetup-Linux-x64` or `-arm64` | `chmod +x` the file, then start it. |
+| Windows 10, 11 | `CleanHomeSetup-Windows.exe` | Requires the Edge WebView2 runtime. Check the release digest before opening the unsigned file. |
+| macOS | CleanHomeSetup-macOS-AppleSilicon.zip or CleanHomeSetup-macOS-Intel.zip | Extract Clean Home.app. Builds are ad-hoc signed and not notarized. |
+| Linux | `CleanHomeSetup-Linux-x64` or `-arm64` | Requires GTK 3 and WebKitGTK 4.1. Make the file executable before starting it. |
 
-The programs are not code-signed. `SHA256SUMS.txt` holds their checksums, and you can build them yourself.
+These builds have no verified publisher signature. `SHA256SUMS.txt` holds their checksums, and you can build them yourself.
 
 ### Open it with the Home button
 
-Optional. This needs [Vetro](https://github.com/andrearicci93/vetro), a separate project that requires root access and works only on some models and firmware versions. The last step of the setup explains it, and "Home button" next to your TV shows the steps again and checks them.
+Select **Your TVs → Home & startup**. Compatible TVs with an existing [Vetro](https://github.com/andrearicci93/vetro) service can configure Clean Home and its startup flag where supported. Tizen 5.5 has manual startup guidance only. See [TV controls](docs/controls.md) for limitations.
 
 ### Other apps
 
@@ -75,10 +77,10 @@ Keep this folder. The TV only accepts an update signed with the same author cert
 
 ## Build it yourself
 
-Node.js 20 or later and Go 1.24 or later.
+Node.js 20 or later and Go 1.26 or later. Linux builds require GTK 3 and WebKitGTK 4.1 development files. The release workflow builds on Linux x64, Linux arm64 and macOS.
 
 ```sh
-./build.sh                    # app and setup programs into release/
+./build.sh                    # app and host desktop builds into release/
 ./build.sh app                # only the TV app, both builds, into app/dist
 node tools/preview.mjs        # the app in a browser on this computer
 node tools/check-feeds.mjs    # tests all news sources
