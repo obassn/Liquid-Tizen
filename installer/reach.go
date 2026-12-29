@@ -77,7 +77,7 @@ func (s *server) dial(address string) (*sdbConn, int, error) {
 func dashboard(ip string) string {
 	for _, port := range dashboardPorts {
 		page := fmt.Sprintf("http://%s:%d/", ip, port)
-		resp, err := (&http.Client{Timeout: 3 * time.Second}).Get(page)
+		resp, err := (&http.Client{Timeout: 3 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}).Get(page)
 		if err != nil {
 			continue
 		}

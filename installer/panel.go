@@ -231,19 +231,39 @@ func (s *server) panel(id string) (dashboardClient, error) {
 	if t.Port != 0 {
 		addr = fmt.Sprintf("%s:%d", t.IP, t.Port)
 	}
+	// A saved TV may have LAN SDB turned off. Reuse its previously
+	// verified device identity, never an IP address alone.
+	var major int
+	fmt.Sscanf(t.Tizen, "%d", &major)
 	c, _, e := s.dial(addr)
 	if e != nil {
-		return dashboardClient{}, e
+		if t.DeviceKey == "" || t.VetroToken == "" {
+			return dashboardClient{}, errors.New("Could not verify this TV. Check the saved address and Developer Mode. For first pairing, allow local SDB in Vetro.")
+		}
+		info, identityErr := askTV(t.IP, 3*time.Second)
+		if identityErr != nil || info.DeviceKey != t.DeviceKey {
+			return dashboardClient{}, errors.New("Unable to verify this saved TV. Reconnect in setup.")
+		}
+	} else {
+		defer c.Close()
+		uid, e := c.duid()
+		if e != nil || tvID(uid) != t.ID {
+			return dashboardClient{}, errors.New("TV identity changed. Reconnect in setup.")
+		}
+		fmt.Sscanf(c.capability()["platform_version"], "%d", &major)
+		if info, e := askTV(t.IP, 3*time.Second); e == nil && info.DeviceKey != "" {
+			s.Lock()
+			for i := range s.tvs {
+				if s.tvs[i].ID == id && s.tvs[i].DeviceKey != info.DeviceKey {
+					s.tvs[i].DeviceKey = info.DeviceKey
+					writeJSON("tvs.json", s.tvs)
+				}
+			}
+			s.Unlock()
+		}
 	}
-	defer c.Close()
-	uid, e := c.duid()
-	if e != nil || tvID(uid) != t.ID {
-		return dashboardClient{}, errors.New("TV identity changed. Reconnect in setup.")
-	}
-	var major int
-	fmt.Sscanf(c.capability()["platform_version"], "%d", &major)
 	if major < 6 {
-		return dashboardClient{}, errors.New("Vetro does not support launcher controls on this Tizen version.")
+		return dashboardClient{}, errors.New("This TV needs the standard startup options. Open Home & startup to test Last App.")
 	}
 	page := dashboard(t.IP)
 	if page == "" {

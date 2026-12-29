@@ -1,5 +1,16 @@
 # Changes
 
+## 1.1.0
+
+Clean Home Setup 1.1.0 includes TV app 1.6.1.
+
+- Redesigned the setup wizard, TV overview, app installer and device settings with a translucent interface and direct navigation.
+- Listen to one remote button and assign an installed app. Review existing shortcuts, change them or remove them.
+- Manage supported Vetro privacy, update, startup, performance and local network settings. Each change requires confirmation.
+- Compare standby, restart and Home behavior for each TV. Try the optional HDMI window in Console settings and press Back to return to Clean Home.
+- Advanced controls require a compatible Vetro dashboard. A standard Tizen 5.5 install supports the guided startup tests and one-time launch.
+- Windows builds are unsigned. macOS builds are ad hoc signed and not notarized.
+
 ## 1.0.0
 
 The setup program now has its own version, starting at 1.0.0, separate from the TV app (at 1.6.0). The setup updates itself from its own releases, and installs or updates the app on the TV on the app's own version — so an older setup can still install a newer app. This release carries the non-root Debloat, the direct SmartThings control with no computer bridge, and the honest Home & startup guide.

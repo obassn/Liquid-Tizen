@@ -88,19 +88,23 @@ type job struct {
 }
 
 type tvInfo struct {
-	IP       string `json:"ip"`
-	Name     string `json:"name"`
-	Model    string `json:"model"`
-	DevMode  bool   `json:"devMode"`
-	DevIP    string `json:"devIP"`
-	Port     int    `json:"port"`
-	DUID     string `json:"-"`
-	Tizen    string `json:"tizen"`
-	Expires  string `json:"expires"` // certificate for this TV
-	HasProof bool   `json:"ready"`
+	DeviceKey string `json:"-"`
+	IP        string `json:"ip"`
+	Name      string `json:"name"`
+	Model     string `json:"model"`
+	DevMode   bool   `json:"devMode"`
+	DevIP     string `json:"devIP"`
+	Port      int    `json:"port"`
+	DUID      string `json:"-"`
+	Tizen     string `json:"tizen"`
+	Expires   string `json:"expires"` // certificate for this TV
+	HasProof  bool   `json:"ready"`
 }
 
 type server struct {
+	controlMu     sync.Mutex
+	listening     bool
+	stopListening func()
 	sync.Mutex
 	pick    choices
 	keep    secrets
@@ -212,14 +216,15 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 	s.lastUse = time.Now()
 	s.Unlock()
 	var in struct {
-		IP     string   `json:"ip"`
-		ID     string   `json:"id"`
-		Query  string   `json:"q"`
-		Lang   string   `json:"lang"`
-		Pick   choices  `json:"pick"`
-		Feeds  []feed   `json:"feeds"`
-		Client string   `json:"client"`
-		Apps   []string `json:"apps"`
+		Control controlRequest `json:"control"`
+		IP      string         `json:"ip"`
+		ID      string         `json:"id"`
+		Query   string         `json:"q"`
+		Lang    string         `json:"lang"`
+		Pick    choices        `json:"pick"`
+		Feeds   []feed         `json:"feeds"`
+		Client  string         `json:"client"`
+		Apps    []string       `json:"apps"`
 	}
 	if r.Method == "POST" && r.URL.Path != "/api/package" {
 		json.NewDecoder(io.LimitReader(r.Body, 8<<20)).Decode(&in)
@@ -269,6 +274,22 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 		}
 	case "install-app":
 		err = s.start("install", s.installApp)
+	case "stop-listening":
+		if r.Method != "POST" {
+			http.Error(w, "POST required", 405)
+			return
+		}
+		s.Lock()
+		if s.stopListening != nil {
+			s.stopListening()
+		}
+		s.Unlock()
+	case "controls":
+		if r.Method != "POST" {
+			http.Error(w, "POST required", 405)
+			return
+		}
+		out, err = s.controls(r.Context(), in.ID, in.Control)
 	case "panel":
 		var d dashboardClient
 		if d, err = s.panel(in.ID); err == nil {
@@ -357,8 +378,13 @@ func (s *server) state() (any, error) {
 	}
 	s.Lock()
 	defer s.Unlock()
+	publicTVs := append([]installed{}, s.tvs...)
+	for i := range publicTVs {
+		publicTVs[i].VetroToken = ""
+		publicTVs[i].DeviceKey = ""
+	}
 	return map[string]any{"pick": s.pick, "sources": sources, "options": options, "icons": icons, "computer": localAddresses(),
-		"spotify": s.keep.SpotifyRefresh != "", "version": Version, "appVersion": AppVersion, "repo": Repo, "tvs": s.tvs}, nil
+		"spotify": s.keep.SpotifyRefresh != "", "version": Version, "appVersion": AppVersion, "repo": Repo, "tvs": publicTVs}, nil
 }
 
 // ---- finding the TV
@@ -389,13 +415,14 @@ var tvWeb = "http://%s:8001/api/v2/"
 
 func askTV(ip string, wait time.Duration) (tvInfo, error) {
 	info := tvInfo{IP: ip}
-	resp, err := (&http.Client{Timeout: wait}).Get(fmt.Sprintf(tvWeb, ip))
+	resp, err := (&http.Client{Timeout: wait, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}).Get(fmt.Sprintf(tvWeb, ip))
 	if err != nil {
 		return info, err
 	}
 	defer resp.Body.Close()
 	var answer struct {
 		Device struct {
+			DeviceID      string `json:"id"`
 			Name          string `json:"name"`
 			ModelName     string `json:"modelName"`
 			Type          string `json:"type"`
@@ -407,6 +434,9 @@ func askTV(ip string, wait time.Duration) (tvInfo, error) {
 		return info, err
 	}
 	d := answer.Device
+	if len(d.DeviceID) >= 12 {
+		info.DeviceKey = tvID(d.DeviceID)
+	}
 	info.Name, info.Model, info.DevMode, info.DevIP = html.UnescapeString(d.Name), d.ModelName, d.DeveloperMode == "1", d.DeveloperIP
 	if info.Model == "" || strings.HasPrefix(info.Model, "HW-") {
 		return info, errors.New("not a TV")
@@ -531,7 +561,7 @@ func parseDate(text string) (time.Time, bool) {
 func (s *server) start(kind string, work func(report func(int, string)) (string, error)) error {
 	s.Lock()
 	defer s.Unlock()
-	if s.job.Running {
+	if s.job.Running || s.listening {
 		return errors.New("Something is still running. Please wait.")
 	}
 	s.job = job{Kind: kind, Running: true}

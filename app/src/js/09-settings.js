@@ -25,7 +25,7 @@
     if(group===0)return [["Location",(prefs.city||"Choose")+"   ›"],["Weather source",weatherSources.find(function(w){return w[0]===prefs.weatherModel;})?.[1]||"Automatic"],["Temperature",prefs.f?"Fahrenheit":"Celsius"],["Show on Home",prefs.show?"On":"Off"],["7-day forecast","Open"],["Refresh weather",busy?"Updating…":weatherTime?"Updated "+new Date(weatherTime).toTimeString().slice(0,5):"Refresh"]];
     if(group===1)return [["Home ticker",prefs.news===3?"Off":"On"],["Scroll speed",prefs.pace===8?"Fast":prefs.pace===20?"Slow":"Normal"],["Refresh news",prefs.news===3?"Off":"Refresh"]];
     if(group===2)return [["Wallpaper",WALLPAPERS[wallpaperIndex].name],["Theme",themeFor(store.theme).name],["Edit Home",String(state.dock.length)],["Refresh apps","Scan TV"],["Live theme",prefs.live===false?"Off":sceneLabel()],["Visual effects",fullEffects()?"Full":"Smooth"],["Screensaver",prefs.saver?"After "+saverLabel():"Off"],["Screensaver wallpaper",saverDims[prefs.saverDim][0]],["Start screensaver","Preview"]];
-    if(group===4)return [["Console",pinned.name+"   ›"],["HDMI port","HDMI "+pinned.n+"   ›"],["Open console","HDMI "+pinned.n]];
+    if(group===4)return [["Console",pinned.name+"   ›"],["HDMI port","HDMI "+pinned.n+"   ›"],["Open console","HDMI "+pinned.n],["HDMI inside Clean Home",prefs.hdmiInside?"On":"Off"]];
     if(group===3)return CONTROLS.slice(0,5).map(function(x,i){return [x.label,i===pinned.n?pinned.name:i?(hdmiConnected(i)?"Connected":"Switch input"):"Tuner"];});
     if(group===8)return [["Language",(prefs.lang?LANGUAGES[LANG]:"Same as TV")+"   ›"],["Country",countryName(prefs.country)+"   ›"]];
     return [["Network",state.network==="ETHERNET"?"Ethernet":state.wifiSsid||"Wi-Fi"],["TV settings","Samsung"],["Ambient mode","Open"],["Samsung Home","Open"]];
@@ -99,7 +99,8 @@
       }else if(group===4){
         if(row===2){closeControls();switchSource("HDMI"+pinned.n);return;}
         if(row===0)prefs.consoleModel=(prefs.consoleModel+1)%consoles.length;
-        else prefs.consolePort=pinned.n%4+1;
+        else if(row===1)prefs.consolePort=pinned.n%4+1;
+        else prefs.hdmiInside=!prefs.hdmiInside;
         configureConsole();applyConnections();
       }else{state.controlsIndex=group===3?row:[6,7,5,10][row];controlsActivate();}
       savePrefs();

@@ -1,10 +1,41 @@
+  // Optional foreground HDMI video keeps the launcher alive underneath it.
+  var videoWindowOpen=false,videoGeneration=0,videoTimeout;
+  function closeVideoWindow(){
+    if(!videoWindowOpen)return;
+    videoWindowOpen=false;videoGeneration++;clearTimeout(videoTimeout);
+    try{tizen.tvwindow.hide(function(){},function(){});}catch(e){}
+    lastInputAt=Date.now();
+  }
+  function openVideoWindow(source){
+    var id=++videoGeneration;
+    videoWindowOpen=true;
+    function failed(){
+      if(id!==videoGeneration)return;
+      closeVideoWindow();toast("HDMI window unavailable. Try standard switching in Console settings.");
+    }
+    videoTimeout=setTimeout(failed,8000);
+    try{
+      tizen.tvwindow.setSource(source,function(){
+        if(id!==videoGeneration)return;
+        try{
+          tizen.tvwindow.show(function(){
+            if(id===videoGeneration)clearTimeout(videoTimeout);
+            else if(!videoWindowOpen)try{tizen.tvwindow.hide(function(){},function(){});}catch(e){}
+          },failed,["0%","0%","100%","100%"],"MAIN","FRONT");
+        }catch(e){failed();}
+      },failed);
+    }catch(e){failed();}
+  }
+  document.addEventListener("visibilitychange",function(){if(document.hidden)closeVideoWindow();});
+  window.addEventListener("pagehide",closeVideoWindow);
   function switchSource(name) {
     if (!hasTizen()) { toast(name.replace("HDMI","HDMI ")); return; }
     if(window.tizen.tvwindow&&window.tizen.systeminfo){
       try{
         tizen.systeminfo.getPropertyValue("VIDEOSOURCE",function(info){
           var source=(info.connected||[]).find(function(v){return v.type==="HDMI"&&"HDMI"+v.number===name;});
-          if(!source){fallbackSource(name);return;}
+          if(!source){if(prefs.hdmiInside)toast("Check the cable and HDMI port");else fallbackSource(name);return;}
+          if(prefs.hdmiInside){openVideoWindow(source);return;}
           try{tizen.tvwindow.setSource(source,function(){try{tizen.application.getCurrentApplication().hide();}catch(e){fallbackSource(name);}},function(){fallbackSource(name);});}
           catch(e){fallbackSource(name);}
         },function(){fallbackSource(name);});return;
@@ -251,6 +282,12 @@
   }
   document.addEventListener('visibilitychange',function(){if(!document.hidden&&!netflixWaiting())remoteHome();});
   function onKeyDown(event) {
+    if(videoWindowOpen){
+      if(event.keyCode===10009||event.keyCode===27||event.key==="Backspace"||event.key==="Escape"){
+        event.preventDefault();closeVideoWindow();
+      }
+      return;
+    }
     if(restKey(event))return;
     if(event.repeat&&event.keyCode===13&&state.suppressActivate){event.preventDefault();return;}
     var mediaKey={10252:"toggle",415:"toggle",19:"toggle",178:"toggle",10233:"next",417:"next",10232:"previous",412:"previous"}[event.keyCode];

@@ -17,15 +17,16 @@ import (
 
 // installed is one TV with the app on it. Pick holds the choices that were made for this TV.
 type installed struct {
-	Tizen   string   `json:"tizen"`
-	ID      string   `json:"id"`
-	Name    string   `json:"name"`
-	Model   string   `json:"model"`
-	IP      string   `json:"ip"`
-	Port    int      `json:"port"`
-	Version string   `json:"version"` // empty when it was installed before the setup kept this list
-	Date    string   `json:"date"`
-	Pick    choices  `json:"pick"`
+	DeviceKey  string   `json:"deviceKey,omitempty"`
+	Tizen      string   `json:"tizen"`
+	ID         string   `json:"id"`
+	Name       string   `json:"name"`
+	Model      string   `json:"model"`
+	IP         string   `json:"ip"`
+	Port       int      `json:"port"`
+	Version    string   `json:"version"` // empty when it was installed before the setup kept this list
+	Date       string   `json:"date"`
+	Pick       choices  `json:"pick"`
 	Removed    []string `json:"removed"`    // app ids removed by Debloat, so the user has a record
 	VetroToken string   `json:"vetroToken"` // Vetro dashboard session token after pairing
 }
@@ -34,10 +35,14 @@ func tvID(duid string) string { sum := sha256.Sum256([]byte(duid)); return hex.E
 
 // remember adds or replaces a TV. The caller holds the lock.
 func (s *server) remember(tv tvInfo, version string, p choices) {
-	entry := installed{Tizen: tv.Tizen, ID: tvID(tv.DUID), Name: tv.Name, Model: tv.Model, IP: tv.IP, Port: tv.Port, Version: version, Date: time.Now().Format("2006-01-02"), Pick: p}
+	entry := installed{DeviceKey: tv.DeviceKey, Tizen: tv.Tizen, ID: tvID(tv.DUID), Name: tv.Name, Model: tv.Model, IP: tv.IP, Port: tv.Port, Version: version, Date: time.Now().Format("2006-01-02"), Pick: p}
 	entry.Pick.IP = tv.IP
 	for i, old := range s.tvs {
 		if old.ID == entry.ID {
+			entry.VetroToken, entry.Removed = old.VetroToken, old.Removed
+			if entry.DeviceKey == "" {
+				entry.DeviceKey = old.DeviceKey
+			}
 			s.tvs[i] = entry
 			writeJSON("tvs.json", s.tvs)
 			return

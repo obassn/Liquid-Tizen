@@ -37,6 +37,6 @@ func desktop(s *server) error {
 		AssetServer:      &assetserver.Options{Assets: assets, Handler: handler},
 		Windows:          &windows.Options{Theme: windows.Dark},
 		Linux:            &linux.Options{Icon: icon},
-		OnBeforeClose:    func(ctx context.Context) bool { s.Lock(); defer s.Unlock(); return s.job.Running },
+		OnBeforeClose:    func(ctx context.Context) bool { s.Lock(); defer s.Unlock(); return s.job.Running || s.listening },
 	})
 }
