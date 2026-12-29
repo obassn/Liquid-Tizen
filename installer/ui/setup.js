@@ -411,7 +411,7 @@ async function showPanel(t,cleanup){
  if(!t){box.textContent="Open Your TVs after installing to manage this TV.";return}
  if(parseFloat(seen[t.id]?.tizen||t.tizen)<6)return;
  let info;
- try{info=await api("panel",{id:t.id})}catch(e){box.textContent=e.message;return}
+ try{info=await api("panel",{id:t.id})}catch(e){if(e.message==="PAIR"){showPairing(t,box,cleanup);return}box.textContent=e.message;return}
  if(!box.isConnected)return;
  box.innerHTML='<div class="stack"></div><p class="feedback" role="status"></p>';
  const list=box.firstChild,feedback=box.lastChild;
@@ -445,6 +445,29 @@ async function showPanel(t,cleanup){
   action("Remove apps",info.appsKnown?"Only apps offered for removal by Vetro are listed.":"No compatible removal list was reported.");
   for(let item of info.items||[])action(item.label,"Deletes the app and its local data. Reinstallation may be unavailable. "+(item.packages||[]).map(p=>p.packageId).join(", "),"remove","Uninstall",item.id)
  }
+}
+// In-screen Vetro pairing: the TV shows a six-digit code, the user types it here, once.
+function showPairing(t, box, cleanup) {
+  box.innerHTML = '<div class="message">This TV\'s Vetro dashboard pairs with a computer once before it can be controlled. A six-digit code will appear on the TV screen.</div>' +
+    '<ol class="guide" style="margin-top:10px"><li><b>Press the button below.</b> A code appears on the TV.</li><li><b>Type the six digits here</b> and press Pair.</li></ol>' +
+    '<div class="row" style="margin-top:8px"><button id="pairStart" class="main">Show the code on the TV</button><span id="pairNote" style="margin-left:12px"></span></div>' +
+    '<div id="pairStep2" hidden style="margin-top:14px"><div class="row"><input id="pairCode" inputmode="numeric" maxlength="6" placeholder="------" style="max-width:150px;letter-spacing:7px;text-align:center;font-size:21px"><button id="pairConfirm" class="main">Pair</button></div></div>';
+  var pairId = "";
+  $("#pairStart").onclick = async function () {
+    this.disabled = true; $("#pairNote").textContent = "Asking the TV…";
+    try {
+      var r = await api("vetro-pair", { id: t.id }); pairId = r.id;
+      $("#pairNote").textContent = "Code shown on the TV (" + (r.expiresIn || 120) + "s).";
+      $("#pairStep2").hidden = false; var c = $("#pairCode"); if (c) c.focus();
+    } catch (e) { $("#pairNote").innerHTML = '<span class="state-old">' + esc(e.message) + "</span>"; this.disabled = false; }
+  };
+  $("#pairConfirm").onclick = async function () {
+    var code = ($("#pairCode").value || "").replace(/\D/g, "");
+    if (code.length < 4) { $("#pairCode").focus(); return; }
+    this.disabled = true; $("#pairNote").textContent = "Pairing…";
+    try { await api("vetro-confirm", { id: t.id, client: pairId, q: code }); if (box.isConnected) await showPanel(t, cleanup); }
+    catch (e) { $("#pairNote").innerHTML = '<span class="state-old">' + esc(e.message) + "</span>"; this.disabled = false; }
+  };
 }
 async function guide(t, tab) {
   overview = "guide"; selectedTV = t.id; note = null; clearTimeout(timer); page.scrollTop = 0;

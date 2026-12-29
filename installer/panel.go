@@ -14,7 +14,11 @@ import (
 	"time"
 )
 
-type dashboardClient string
+type dashboardClient struct{ base, token string }
+
+// errNeedsPair means the Vetro dashboard asked this PC to pair before it answers.
+var errNeedsPair = errors.New("PAIR")
+
 type removablePackage struct {
 	PackageID string `json:"packageId"`
 	AppID     string `json:"appId"`
@@ -58,12 +62,15 @@ func (d dashboardClient) call(path string, body any) (panelResponse, error) {
 		method = "POST"
 		b, _ = json.Marshal(body)
 	}
-	req, err := http.NewRequest(method, string(d)+path, bytes.NewReader(b))
+	req, err := http.NewRequest(method, d.base+path, bytes.NewReader(b))
 	if err != nil {
 		return response, err
 	}
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
+	}
+	if d.token != "" {
+		req.Header.Set("Authorization", "Bearer "+d.token)
 	}
 	timeout := 12 * time.Second
 	if body != nil {
@@ -77,6 +84,9 @@ func (d dashboardClient) call(path string, body any) (panelResponse, error) {
 	defer res.Body.Close()
 	if json.NewDecoder(io.LimitReader(res.Body, 8<<20)).Decode(&response) != nil {
 		return response, errors.New("Unrecognized Vetro response. Check the dashboard on the TV.")
+	}
+	if res.StatusCode == 401 {
+		return response, errNeedsPair
 	}
 	if response.Error != "" {
 		return response, errors.New(response.Error)
@@ -234,7 +244,7 @@ func (s *server) panel(id string) (dashboardClient, error) {
 	}
 	s.Unlock()
 	if t.ID == "" || !net.ParseIP(t.IP).IsPrivate() {
-		return "", errors.New("Choose a saved TV on your local network.")
+		return dashboardClient{}, errors.New("Choose a saved TV on your local network.")
 	}
 	addr := t.IP
 	if t.Port != 0 {
@@ -242,21 +252,109 @@ func (s *server) panel(id string) (dashboardClient, error) {
 	}
 	c, _, e := s.dial(addr)
 	if e != nil {
-		return "", e
+		return dashboardClient{}, e
 	}
 	defer c.Close()
 	uid, e := c.duid()
 	if e != nil || tvID(uid) != t.ID {
-		return "", errors.New("TV identity changed. Reconnect in setup.")
+		return dashboardClient{}, errors.New("TV identity changed. Reconnect in setup.")
 	}
 	var major int
 	fmt.Sscanf(c.capability()["platform_version"], "%d", &major)
 	if major < 6 {
-		return "", errors.New("Vetro does not support launcher controls on this Tizen version.")
+		return dashboardClient{}, errors.New("Vetro does not support launcher controls on this Tizen version.")
 	}
 	page := dashboard(t.IP)
 	if page == "" {
-		return "", errors.New("No compatible Vetro dashboard detected. Use the TV settings below.")
+		return dashboardClient{}, errors.New("No compatible Vetro dashboard detected. Use the TV settings below.")
 	}
-	return dashboardClient(page), nil
+	return dashboardClient{base: page, token: t.VetroToken}, nil
+}
+
+// ---- Vetro pairing: the TV shows a six-digit code, the PC confirms it and keeps a token.
+
+type authReply struct {
+	ID        string `json:"id"`
+	ExpiresIn int    `json:"expiresIn"`
+	OK        bool   `json:"ok"`
+	Token     string `json:"token"`
+	Error     string `json:"error"`
+}
+
+func (d dashboardClient) authCall(path string, body any) (authReply, int, error) {
+	var out authReply
+	b, _ := json.Marshal(body)
+	req, err := http.NewRequest("POST", d.base+path, bytes.NewReader(b))
+	if err != nil {
+		return out, 0, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	client := http.Client{Timeout: 15 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	res, err := client.Do(req)
+	if err != nil {
+		return out, 0, err
+	}
+	defer res.Body.Close()
+	json.NewDecoder(io.LimitReader(res.Body, 1<<20)).Decode(&out)
+	return out, res.StatusCode, nil
+}
+
+// vetroPair asks the dashboard to show a pairing code on the TV. It returns the pairing id and how
+// long the code lasts.
+func (s *server) vetroPair(id, name string) (string, int, error) {
+	d, err := s.panel(id)
+	if err != nil {
+		return "", 0, err
+	}
+	r, status, err := d.authCall("auth/pair", map[string]string{"name": name})
+	if err != nil {
+		return "", 0, errors.New("Could not reach the Vetro dashboard on the TV.")
+	}
+	if status == 429 {
+		return "", 0, errors.New("A code is already on the TV. Enter it below, or wait a few seconds and try again.")
+	}
+	if r.ID == "" {
+		if r.Error != "" {
+			return "", 0, errors.New(r.Error)
+		}
+		return "", 0, errors.New("The TV did not start pairing.")
+	}
+	if r.ExpiresIn <= 0 {
+		r.ExpiresIn = 120
+	}
+	return r.ID, r.ExpiresIn, nil
+}
+
+// vetroConfirm submits the code the TV showed; on success it stores the token for later calls.
+func (s *server) vetroConfirm(id, pairID, code string) error {
+	d, err := s.panel(id)
+	if err != nil {
+		return err
+	}
+	r, status, err := d.authCall("auth/confirm", map[string]string{"id": pairID, "code": code})
+	if err != nil {
+		return errors.New("Could not reach the Vetro dashboard on the TV.")
+	}
+	if !r.OK || r.Token == "" {
+		switch {
+		case status == 403:
+			return errors.New("Wrong code. Check the digits on the TV and try again.")
+		case status == 410:
+			return errors.New("The code expired. Start pairing again.")
+		case r.Error != "":
+			return errors.New(r.Error)
+		default:
+			return errors.New("Pairing was not confirmed.")
+		}
+	}
+	s.Lock()
+	for i := range s.tvs {
+		if s.tvs[i].ID == id {
+			s.tvs[i].VetroToken = r.Token
+			writeJSON("tvs.json", s.tvs)
+			break
+		}
+	}
+	s.Unlock()
+	return nil
 }

@@ -288,6 +288,16 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 			report(35, "Waiting for the TV")
 			return d.change(in.Query, in.Client)
 		})
+	case "vetro-pair":
+		var pid string
+		var exp int
+		if pid, exp, err = s.vetroPair(in.ID, "Clean Home Setup"); err == nil {
+			out = map[string]any{"id": pid, "expiresIn": exp}
+		}
+	case "vetro-confirm":
+		if err = s.vetroConfirm(in.ID, in.Client, in.Query); err == nil {
+			out = map[string]any{"ok": true}
+		}
 	case "applist":
 		out, err = s.appList(in.IP)
 	case "debloat":

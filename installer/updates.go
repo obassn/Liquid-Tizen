@@ -26,7 +26,8 @@ type installed struct {
 	Version string   `json:"version"` // empty when it was installed before the setup kept this list
 	Date    string   `json:"date"`
 	Pick    choices  `json:"pick"`
-	Removed []string `json:"removed"` // app ids removed by Debloat, so the user has a record
+	Removed    []string `json:"removed"`    // app ids removed by Debloat, so the user has a record
+	VetroToken string   `json:"vetroToken"` // Vetro dashboard session token after pairing
 }
 
 func tvID(duid string) string { sum := sha256.Sum256([]byte(duid)); return hex.EncodeToString(sum[:6]) }
