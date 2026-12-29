@@ -1,0 +1,31 @@
+name: Mac verification
+on:
+  push:
+    branches: [build/mac-intel-160]
+permissions:
+  contents: read
+jobs:
+  mac:
+    runs-on: macos-26-intel
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 2f23a83104e073aff8e9930c8aa39ec035c81cdc
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+          cache-dependency-path: installer/go.sum
+      - run: |
+          test "$(git rev-parse HEAD)" = 2f23a83104e073aff8e9930c8aa39ec035c81cdc
+          ./build.sh
+        env:
+          REPO: obassn/Liquid-Tizen
+      - uses: actions/upload-artifact@v4
+        with:
+          name: setup-macos-latest
+          path: release/CleanHomeSetup-macOS-*.zip
+          if-no-files-found: error
