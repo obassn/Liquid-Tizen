@@ -51,6 +51,8 @@ jobs:
       - name: Publish
         env: {GH_TOKEN: "${{ github.token }}"}
         run: |
-          version=$(sed -n 's/.*ns\/widgets" version="\([0-9.]*\)".*/\1/p' app/static/config.xml)
+          version=$(tr -d ' \t\r\n' < installer/setup.version)
+          appversion=$(sed -n 's/.*ns\/widgets" version="\([0-9.]*\)".*/\1/p' app/static/config.xml)
           awk -v v="## $version" '$0==v{on=1;next} /^## /{on=0} on' CHANGELOG.md > notes.md
-          gh release create "v$version" release/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Clean Home $version" --notes-file notes.md
+          [ -s notes.md ] || printf 'Clean Home Setup %s, carrying the TV app %s.\n' "$version" "$appversion" > notes.md
+          gh release create "v$version" release/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Clean Home Setup $version" --notes-file notes.md

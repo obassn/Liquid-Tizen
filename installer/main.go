@@ -30,10 +30,13 @@ import (
 	"time"
 )
 
-// Set by build.sh. Repo is "owner/name" on GitHub.
+// Set by build.sh. Repo is "owner/name" on GitHub. Version is this setup program's own version;
+// AppVersion is the TV app it carries. They are separate: the setup updates itself from its own
+// releases, and installs or updates the app on the TV on the app's own version.
 var (
-	Version = "dev"
-	Repo    = ""
+	Version    = "dev"
+	AppVersion = "dev"
+	Repo       = ""
 )
 
 //go:embed all:bundle ui icons/*.png
@@ -341,7 +344,7 @@ func (s *server) state() (any, error) {
 	s.Lock()
 	defer s.Unlock()
 	return map[string]any{"pick": s.pick, "sources": sources, "options": options, "icons": icons, "computer": localAddresses(),
-		"spotify": s.keep.SpotifyRefresh != "", "version": Version, "repo": Repo, "tvs": s.tvs}, nil
+		"spotify": s.keep.SpotifyRefresh != "", "version": Version, "appVersion": AppVersion, "repo": Repo, "tvs": s.tvs}, nil
 }
 
 // ---- finding the TV

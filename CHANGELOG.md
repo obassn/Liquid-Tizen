@@ -1,6 +1,10 @@
 # Changes
 
-## 1.6.0
+## 1.0.0
+
+The setup program now has its own version, starting at 1.0.0, separate from the TV app (at 1.6.0). The setup updates itself from its own releases, and installs or updates the app on the TV on the app's own version — so an older setup can still install a newer app. This release carries the non-root Debloat, the direct SmartThings control with no computer bridge, and the honest Home & startup guide.
+
+## 1.6.0 (TV app)
 
 - Desktop window with custom controls, glass styling, and options to reduce motion and transparency.
 - Debloat: lists the removable store apps on a TV and removes the ones you choose, over SDB, without root or Vetro. System apps are protected and never touched. Works on older TVs too, including Tizen 5.5.

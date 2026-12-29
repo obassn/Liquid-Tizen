@@ -4,7 +4,10 @@
 # ./build.sh app      only the TV app, both versions, into app/dist
 set -e
 cd "$(dirname "$0")"
+# VERSION is the TV app's version (from the app). SETUP_VERSION is this setup program's own version,
+# which rises on its own. The setup carries the app version so it can update the app on the TV.
 VERSION=$(sed -n 's/.*ns\/widgets" version="\([0-9.]*\)".*/\1/p' app/static/config.xml)
+SETUP_VERSION=$(tr -d ' \t\r\n' < installer/setup.version)
 REPO=${REPO:-$(git config --get remote.origin.url 2>/dev/null | sed -n 's#.*github.com[:/]\(.*\)#\1#p' | sed 's/\.git$//')}
 (cd app && { [ -d node_modules ] || npm ci; } && node build.mjs)
 [ "$1" = app ] && exit 0
@@ -29,7 +32,7 @@ if [ "$(go env GOOS)" = linux ]; then tags="$tags,webkit2_41"; fi
 go vet -tags "$tags" ./...
 go test -tags "$tags" ./...
 build() {
-  CGO_ENABLED=$1 GOOS=$2 GOARCH=$3 go build -tags "$tags" -trimpath -ldflags "-s -w $5 -X main.Version=$VERSION -X main.Repo=$REPO" -o "../release/$4" .
+  CGO_ENABLED=$1 GOOS=$2 GOARCH=$3 go build -tags "$tags" -trimpath -ldflags "-s -w $5 -X main.Version=$SETUP_VERSION -X main.AppVersion=$VERSION -X main.Repo=$REPO" -o "../release/$4" .
 }
 case "$(go env GOOS)" in
   darwin)
@@ -47,8 +50,8 @@ case "$(go env GOOS)" in
 <key>CFBundleExecutable</key><string>CleanHome</string>
 <key>CFBundleIdentifier</key><string>io.github.obassn.cleanhome</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleVersion</key><string>$VERSION</string>
-<key>CFBundleShortVersionString</key><string>$VERSION</string>
+<key>CFBundleVersion</key><string>$SETUP_VERSION</string>
+<key>CFBundleShortVersionString</key><string>$SETUP_VERSION</string>
 <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
 EOF
@@ -72,13 +75,13 @@ EOF
       amd64)
         build 1 linux amd64 CleanHomeSetup-Linux-x64 ""
         build 0 windows amd64 CleanHomeSetup-Windows.exe "-H windowsgui"
-        (cd .. && node tools/exe-icon.mjs release/CleanHomeSetup-Windows.exe "$VERSION")
+        (cd .. && node tools/exe-icon.mjs release/CleanHomeSetup-Windows.exe "$SETUP_VERSION")
         ;;
       arm64) build 1 linux arm64 CleanHomeSetup-Linux-arm64 "";;
     esac
     ;;
   windows)
     build 0 windows amd64 CleanHomeSetup-Windows.exe "-H windowsgui"
-    (cd .. && node tools/exe-icon.mjs release/CleanHomeSetup-Windows.exe "$VERSION")
+    (cd .. && node tools/exe-icon.mjs release/CleanHomeSetup-Windows.exe "$SETUP_VERSION")
     ;;
 esac
