@@ -416,7 +416,7 @@ function editExtras(t, host) {
 // The sidebar list of TVs. Selecting one opens its panel; it is shown in list, tv and page modes.
 function paintSide() {
   var box = document.getElementById("tvlist"); if (!box) return;
-  if (!data.tvs.length) { box.innerHTML = ""; box.hidden = true; return; }
+  if (!data.tvs.length || overview === false) { box.innerHTML = ""; box.hidden = true; return; }
   box.hidden = false;
   box.innerHTML = data.tvs.map(function (t) {
     var dec = decodeModel(t.model);
@@ -434,14 +434,27 @@ function tabnav(tabs, active) { return '<div class="tabs">' + tabs.map(function 
 var launchBtn = '<div class="row" style="margin-top:12px"><button id="launchnow" class="main">Open on the TV</button><span id="launchrun" style="margin-left:12px"></span></div>';
 function homeTab(t, ver, early, v, rooted) {
   if (early) return '<div class="message">On Tizen 5.5 the physical Home button is routed by a protected, root-only system database. It cannot be truly reassigned without rooting the TV, and the old command tricks are blocked on current firmware.</div>' +
-    "<h2>Without root: the watcher</h2><p>The reliable non-root way is to reopen Clean Home whenever the TV returns to Samsung Home. The button below does it now; a remote shortcut or SmartThings routine can trigger it too. Samsung Home may flash first — it is a bounce, not a true remap. Nothing on the TV is changed, so there is nothing to revert.</p>" + launchBtn +
-    '<p style="margin-top:14px;font-size:14px;opacity:.7">For a real remap and a clean boot-into-app, set up root on tab 1.</p>';
-  if (!rooted) return '<div class="message">To remap the Home button on Tizen ' + esc(v) + " you need root and the Vetro service. Set that up on the <b>Root</b> tab (step 1) first — then come back here.</div>" +
-    "<h2>Open Clean Home now</h2><p>Meanwhile, this opens the launcher without root.</p>" + launchBtn;
-  return "<p>On Tizen " + esc(v) + " the Home-button target is set through the Vetro service. Use the controls below; the undo restores the previous Home behaviour.</p>" +
-    '<div id="panel" role="status">Checking the Vetro dashboard…</div><h2>Open Clean Home now</h2>' + launchBtn;
+    "<h2>Without root: the watcher (script)</h2><p>The reliable non-root way is to reopen Clean Home whenever the TV returns to Samsung Home. The button below runs the whitelisted <code>was_execute</code> relaunch now; a remote shortcut or SmartThings routine can trigger the same script. Samsung Home may flash first — it is a bounce, not a true remap.</p>" + launchBtn +
+    '<h3>Revert</h3><p>The watcher changes nothing on the TV, so there is nothing to undo. Just stop triggering it. For a real remap and a clean boot-into-app, set up root on tab 1.</p>';
+  if (!rooted) return '<div class="message">To truly remap the Home button on Tizen ' + esc(v) + " you need root and the Vetro service. Set that up on the <b>Root</b> tab (step 1) first — then come back here.</div>" +
+    "<h2>Meanwhile: open Clean Home now (script)</h2><p>This runs the whitelisted relaunch script. It opens the launcher without root; it does not capture the physical Home button.</p>" + launchBtn +
+    '<h3>Revert</h3><p>Nothing is changed on the TV by this script, so nothing needs undoing.</p>';
+  return "<p>On Tizen " + esc(v) + " the Home-button target is set through the Vetro service. <b>Use Clean Home</b> binds the physical Home button so it opens Clean Home; the TV app itself captures the other remote keys. <b>Restore</b> puts Samsung Home back.</p>" +
+    '<div id="panel" role="status">Checking the Vetro dashboard…</div><h2>Open Clean Home now</h2><p>Runs the relaunch script, handy for testing before you bind the button.</p>' + launchBtn +
+    '<h3>Revert</h3><p>Press <b>Restore</b> in the panel above to return the Home button to Samsung Home. The same control is on the Remove-root step (tab 1).</p>';
 }
 function rootTab(t, ver, early, v) {
+  if (rootedTV(seen[t.id])) {
+    return '<div class="message good">This TV is rooted and the Vetro service is answering. Clean Home can set the Home button (tab 2) and the startup app (tab 3).</div>' +
+      '<dl class="rows" style="margin-top:14px">' +
+      "<div><dt>IP address</dt><dd>" + esc(t.ip || "—") + "</dd></div>" +
+      "<div><dt>Tizen</dt><dd>" + esc(v || "—") + "</dd></div>" +
+      "<div><dt>Root service</dt><dd>Vetro · connected</dd></div>" +
+      "<div><dt>Launcher</dt><dd>" + (t.version ? "Clean Home " + esc(t.version) : "not installed") + "</dd></div></dl>" +
+      "<h3>Open the Vetro dashboard</h3><p>The dashboard runs on the TV itself. Open it in a browser for the raw root controls: " + link("http://" + t.ip + ":8099/", t.ip + ":8099") + " or " + link("http://" + t.ip + ":9000/", ":9000") + ".</p>" +
+      "<h3>Remove root</h3><p>This restores Samsung Home and stops Clean Home from controlling the Home button and boot app. The Vetro app and the root itself stay on the TV — to fully unroot, run " + link("https://github.com/sebastianspicker/tiz0wn", "tiz0wn") + "\u2019s restore with the byte-exact backup you made before rooting.</p>" +
+      '<div class="row" style="margin-top:10px"><button id="unroot" class="main">Restore Samsung Home</button><span id="unrootrun" style="margin-left:12px"></span></div>';
+  }
   return "<h2>Root with Vetro</h2><p>" + link("https://github.com/andrearicci93/vetro", "Vetro") + " lets Clean Home control the Home button and the startup app through system settings. It needs root and runs on roughly Tizen 6–9. It is <b>not</b> available on Tizen 5.5.</p>" +
     "<p>On 2020 Tizen 5.5 sets, root is possible with " + link("https://github.com/sebastianspicker/tiz0wn", "tiz0wn") + " — a reversible exploit through the Remote-PC shared-folder password that keeps a byte-exact backup. Make the backup first; the steps are specific to your model and firmware.</p>" +
     "<div class=\"message\">Rooting can brick the TV and may void the warranty. The risk is real and model-specific. tiz0wn is reversible and keeps a backup, but there are no guarantees.</div>" +
@@ -450,10 +463,24 @@ function rootTab(t, ver, early, v) {
     '<p style="margin-top:10px;font-size:14px;opacity:.7">This opens the app installer for Vetro’s .wgt, signed for this TV. After root: enable the launcher, then set Clean Home as the Home button on the Home-button tab.</p>';
 }
 function startupTab(t, ver, early, v) {
-  return "<h2>Launch on power-on</h2><p>Without root, Samsung’s own settings get you close: open Settings → General" + (ver >= 6.5 ? " &amp; Privacy" : "") + " and try <b>Autorun Last App</b>, and Start Screen Options where present. These influence what loads but do not pin one specific app as the guaranteed boot app without root.</p>" +
-    (early
-      ? "<p>On Tizen 5.5 a true boot app needs root. The closest without root is the watcher plus Autorun Last App: on power-on the TV relaunches Clean Home. Expect a brief Samsung Home flash.</p>" + launchBtn
-      : "<p>On Tizen " + esc(v) + " with root and Vetro you can set the startup app so Clean Home launches directly on power-on — a true boot app, no flash. Set it from the TV controls after rooting.</p>");
+  var rooted = rootedTV(seen[t.id]);
+  // Settings path for Autorun Last App differs by lineup year.
+  var path = ver >= 8.5 ? "Settings → All Settings → Advanced Features → Start Screen Options"
+    : ver >= 6.5 ? "Settings → All Settings → General &amp; Privacy → Start Screen Options"
+    : "Settings → General → Smart Features";
+  var out = "<h2>Start Clean Home on power-on</h2>";
+  if (rooted) {
+    out += '<div class="message good">Rooted TV: the direct route. On the <b>Home button</b> tab (step 2), use <b>Start at boot → Turn on</b> in the Vetro panel. That sends the boot command to the TV so Clean Home launches directly on power-on — a true boot app, no Samsung Home flash.</div>' +
+      "<h3>Revert</h3><p>Return to the Vetro panel and set <b>Start at boot → Turn off</b>. The TV goes back to its normal startup.</p><hr style='border:0;border-top:1px solid var(--line);margin:18px 0'>";
+  }
+  out += "<h3>Without root: TV settings</h3><ol class='guide'>" +
+    "<li><b>Open the startup menu.</b> " + esc(path) + ". Labels vary by region and firmware.</li>" +
+    "<li><b>Turn off Autorun Smart Hub</b> if present, and <b>turn on Autorun Last App</b>.</li>" +
+    "<li><b>Leave Clean Home as the last opened app</b> before standby. On power-on the TV resumes it.</li></ol>" +
+    "<p style='font-size:14px;opacity:.75'>This is last-app resume, not a pinned boot app: opening another app last means that app resumes instead. A full cold boot (mains power lost) may still show Samsung Home first.</p>";
+  if (!rooted) out += "<h3>Script fallback</h3><p>On power-on, a paired PC or a SmartThings/Home&nbsp;Assistant routine can run the relaunch to bring Clean Home forward after the TV is awake.</p>" + launchBtn;
+  out += "<h3>Revert</h3><p>In the same startup menu, turn <b>Autorun Last App</b> back off (and Autorun Smart Hub back on) to restore the TV\u2019s normal startup. Stop any power-on routine you added.</p>";
+  return out;
 }
 async function showPanel(t,cleanup){
  const box=$("#panel");if(!box)return;
@@ -533,6 +560,13 @@ async function guide(t, tab) {
     var ag = $("#rootAgree"), iv = $("#vetroInstall");
     if (ag) ag.onchange = function () { iv.disabled = !this.checked; };
     if (iv) iv.onclick = function () { apps(); };
+    var ur = $("#unroot");
+    if (ur) ur.onclick = async function () {
+      if (!await approved("Restore Samsung Home", "Stops Clean Home controlling the Home button and boot app. Target TV — " + (t.name || t.ip))) return;
+      ur.disabled = true; var r = $("#unrootrun"); r.textContent = "Restoring…";
+      try { await api("panel-action", { id: t.id, q: "restore" }); var job; do { await new Promise(function (res) { setTimeout(res, 450); }); job = await api("job"); r.textContent = job.text; } while (job.running); if (job.error) throw Error(job.error); r.innerHTML = '<span class="state-ok">Samsung Home restored.</span>'; }
+      catch (e) { r.innerHTML = '<span class="state-old">' + esc(e.message) + "</span>"; ur.disabled = false; }
+    };
   }
   page.focus(); paintSide();
 }
