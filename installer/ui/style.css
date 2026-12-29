@@ -157,3 +157,28 @@ details{margin-top:18px}summary{cursor:pointer;font-weight:500}
 .editor h4{margin:16px 0 0;font-weight:500;font-size:14px;color:var(--soft)}
 .tvrow.add{margin-top:6px;opacity:.8}
 .tvrow.add .mini{stroke-width:2}
+
+/* ---- UI polish pass: section rhythm, pill tabs, cleaner sub-pages ---- */
+h1{letter-spacing:-.02em}
+h2{font-size:19px;margin:28px 0 12px;letter-spacing:-.01em}
+.sub{max-width:76ch;padding-top:8px}
+.sub>h2:first-child,.sub>h3:first-child{margin-top:2px}
+.sub h3{color:var(--ink);font-size:16px;margin:26px 0 7px;padding-left:13px;position:relative;letter-spacing:-.01em}
+.sub h3::before{content:"";position:absolute;left:0;top:.16em;bottom:.16em;width:3px;border-radius:3px;background:var(--accent);opacity:.85}
+.sub p{line-height:1.5}
+.sub hr{border:0;border-top:1px solid var(--line);margin:24px 0}
+.sub .rows{background:var(--fill);border:1px solid var(--line);border-radius:16px;padding:2px 16px;max-width:460px}
+.sub .rows>div{padding:11px 2px}
+/* pill tabs */
+.tabs{gap:6px;margin:22px 0 16px;border-bottom:1px solid var(--line);padding-bottom:10px}
+.tabs button{padding:9px 16px;font-size:14.5px;border-radius:11px;border-bottom:none!important;margin-bottom:0;transition:background .15s,color .15s}
+.tabs button:hover{background:var(--fill);color:var(--ink)}
+.tabs button.now{background:#ffffff26;color:var(--ink);font-weight:500}
+/* panel tool rows */
+.tool{border-radius:18px;padding:15px 18px;transition:border-color .15s}
+.tool:hover{border-color:#ffffff3d}
+.tool b{font-size:15.5px}
+.feedback{margin-top:6px;font-size:14px}
+#launchrun,#unrootrun{font-size:14px}
+/* message callouts a touch softer */
+.message{line-height:1.5}

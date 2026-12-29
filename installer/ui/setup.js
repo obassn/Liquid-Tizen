@@ -721,10 +721,12 @@ document.getElementById("tvs").onclick = async function () { await reload().catc
 
 function reach() { var i = 0; while (i < steps.length - 1 && steps[i].ok()) i++; return i; }
 function frame() {
-  document.getElementById("tvs").hidden=!data.tvs.length;
-  if (overview) return;
+  if (overview) { document.getElementById("tvs").hidden = !data.tvs.length; return; }
+  // Wizard: show only the numbered steps — no TV list, no "Your TVs" / "Install another app".
+  var tl = document.getElementById("tvlist"); if (tl) { tl.hidden = true; tl.innerHTML = ""; }
+  document.getElementById("tvs").hidden = true;
   var far = reach();
-  document.getElementById("apps").hidden = !pick.accepted;
+  document.getElementById("apps").hidden = true;
   document.getElementById("steps").innerHTML = steps.map(function (s, i) { return '<li><button data-step="' + i + '" class="' + (i === step ? "now" : i < far ? "done" : "") + '"' + (i > far ? " disabled" : "") + (i === step ? ' aria-current="step"' : "") + "><i>" + (i < far && i !== step ? "✓" : i + 1) + "</i><span>" + s.name + "</span></button></li>"; }).join("");
   back.style.visibility = step ? "" : "hidden";
   var ok = steps[step].ok();
