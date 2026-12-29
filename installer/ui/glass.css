@@ -62,3 +62,57 @@ dialog .row,.end{margin-top:22px}
 .motion *{animation:none!important;transition:none!important}
 @media(max-height:720px){.brand{padding-bottom:12px}#steps button{padding:6px 10px}.welcome{padding:16px}#page{padding:22px}}
 @media(max-width:930px){#steps button span{display:inline}.miniTV{display:none}#steps{display:grid}.welcome{padding:18px}.needs p{font-size:14px}}
+
+/* ===================== Polish pass: calmer, cleaner, more depth ===================== */
+/* Loaded last, so this wins. One surface language, teal accent, better rhythm. */
+:root{--fill:#eafcff16;--line:#cdefff38;--card:#0b21359e}
+#page{padding:clamp(26px,3.2vw,44px) clamp(24px,3.4vw,46px) 30px}
+h1{letter-spacing:-.03em}
+h2{font-size:18px;margin:30px 0 12px;font-weight:500;letter-spacing:-.01em;color:#eef7ff}
+.sub{padding-top:10px;max-width:78ch}
+.sub p{line-height:1.55}
+p{color:var(--soft)}
+/* Buttons: calmer idle, crisper hover (radius unchanged) */
+button:not(.main):not(.plain):hover:not(:disabled){background:#eafcff22;border-color:#cdefff5c}
+.plain:hover:not(:disabled){background:#eafcff14}
+/* One surface language for cards, tool rows, needs, risk check */
+.card,.tool,.needs>div,.check{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:0 3px 14px #00060f4d,inset 0 1px 0 #ffffff14}
+.tool{padding:15px 17px;margin-bottom:10px;transition:border-color .16s,background .16s}
+.tool:hover{border-color:#9fe9ff66;background:#12314acc}
+.tool b,.needs b,.card b{color:#f2f9ff}
+/* List rows: distinct, with hover and clear selected state */
+.pick{background:var(--card);border:1px solid #ffffff12;border-radius:14px;transition:background .15s,border-color .15s}
+.pick:hover{background:#12314ad8;border-color:var(--line)}
+.pick.on{background:#164a63d9;border-color:#9fe9ffb0}
+.pick .grow span,.pick span{color:var(--soft);font-weight:300;font-size:13px}
+/* Callouts: neutral glass with a type-colored left edge */
+.message{background:#0e2740b0;border:1px solid var(--line);border-left:3px solid #9fe9ff8c;border-radius:14px;color:#eef7ff;box-shadow:0 3px 14px #00060f4d;line-height:1.5}
+.message.good{border-left-color:var(--good)}
+.message.warn,.message.bad{border-left-color:var(--bad)}
+/* Tabs: clean pills on a hairline */
+.tabs{display:flex;flex-wrap:wrap;gap:6px;border-bottom:1px solid var(--line);padding-bottom:10px;margin:20px 0 18px}
+.tabs button{border:0;background:none;border-radius:11px;padding:9px 16px;color:var(--soft);margin:0;transition:background .15s,color .15s}
+.tabs button:hover{background:#eafcff14;color:#fff}
+.tabs button.now{background:#eafcff26;color:#fff;font-weight:500}
+/* Section headings with accent bar */
+.sub h3{color:#eef7ff;font-size:16px;font-weight:500;margin:26px 0 8px;padding-left:13px;position:relative;letter-spacing:-.01em}
+.sub h3::before{content:"";position:absolute;left:0;top:.18em;bottom:.18em;width:3px;border-radius:3px;background:var(--accent)}
+.sub>h2:first-child,.sub>h3:first-child{margin-top:2px}
+.sub hr{border:0;border-top:1px solid var(--line);margin:24px 0}
+/* Info rows as a card */
+.sub .rows{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:2px 16px;max-width:470px;box-shadow:0 3px 14px #00060f4d}
+.rows>div{border-color:var(--line)}
+.rows dd{color:#f2f9ff}
+/* Guide steps: accent numerals */
+.guide li:before{background:#15405aba;color:var(--accent);border:1px solid var(--line);font-weight:500}
+/* Progress bar in accent */
+.bar{height:9px;border-radius:999px;background:#07192bcc}
+.bar i{background:linear-gradient(90deg,var(--accent),#e4feff)}
+/* Sidebar steps: calmer idle, clearer active */
+#steps button:not(.now):hover{background:#eafcff14}
+/* Inputs: subtle focus lift */
+input:focus,select:focus,textarea:focus{border-color:#9fe9ff80;background:#0c1f36cc;outline:none}
+/* Thin scrollbars everywhere */
+*{scrollbar-width:thin;scrollbar-color:#cdefff40 transparent}
+/* TV panel info rows value colour */
+.tvmeta .rows dd{color:#f2f9ff}

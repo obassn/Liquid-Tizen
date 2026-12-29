@@ -458,7 +458,7 @@ function rootTab(t, ver, early, v) {
   }
   return "<h2>Root with Vetro</h2><p>" + link("https://github.com/andrearicci93/vetro", "Vetro") + " lets Clean Home control the Home button and the startup app through system settings. It needs root and runs on roughly Tizen 6–9. It is <b>not</b> available on Tizen 5.5.</p>" +
     "<p>On 2020 Tizen 5.5 sets, root is possible with " + link("https://github.com/sebastianspicker/tiz0wn", "tiz0wn") + " — a reversible exploit through the Remote-PC shared-folder password that keeps a byte-exact backup. Make the backup first; the steps are specific to your model and firmware.</p>" +
-    "<div class=\"message\">Rooting can brick the TV and may void the warranty. The risk is real and model-specific. tiz0wn is reversible and keeps a backup, but there are no guarantees.</div>" +
+    "<div class=\"message warn\">Rooting can brick the TV and may void the warranty. The risk is real and model-specific. tiz0wn is reversible and keeps a backup, but there are no guarantees.</div>" +
     '<label class="check" style="margin-top:12px"><input type="checkbox" id="rootAgree"><span>I understand the risk of bricking my device and proceed at my own risk.</span></label>' +
     '<div class="row" style="margin-top:12px"><button id="vetroInstall" class="main" disabled>Install the Vetro app with my certificate</button></div>' +
     '<p style="margin-top:10px;font-size:14px;opacity:.7">This opens the app installer for Vetro’s .wgt, signed for this TV. After root: enable the launcher, then set Clean Home as the Home button on the Home-button tab.</p>';
