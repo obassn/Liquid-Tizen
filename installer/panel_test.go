@@ -61,7 +61,11 @@ func TestTVControls(t *testing.T) {
 	defer s.Close()
 	d := dashboardClient{base: s.URL + "/"}
 	for _, action := range []string{"home", "restore", "boot", "unboot", "tracking-off", "tracking-on", "plus-off", "plus-on"} {
-		if _, err := d.change(action, ""); err != nil {
+		confirmation := ""
+		if action == "home" {
+			confirmation = "off|" + appID + "|" + appID
+		}
+		if _, err := d.change(action, confirmation); err != nil {
 			t.Fatal(action, err)
 		}
 	}

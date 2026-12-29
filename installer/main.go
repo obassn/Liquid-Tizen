@@ -272,7 +272,11 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 	case "panel":
 		var d dashboardClient
 		if d, err = s.panel(in.ID); err == nil {
-			out, err = d.inspect()
+			if in.Query == "cleanup" {
+				out, err = d.cleanupInfo()
+			} else {
+				out, err = d.inspect()
+			}
 		}
 	case "panel-action":
 		if r.Method != "POST" {

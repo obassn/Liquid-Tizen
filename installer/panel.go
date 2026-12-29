@@ -29,6 +29,11 @@ type optionalItem struct {
 	Packages []removablePackage `json:"packages"`
 }
 type panelInfo struct {
+	Busy            bool           `json:"busy"`
+	HomeIssue       string         `json:"homeIssue,omitempty"`
+	Warning         string         `json:"warning,omitempty"`
+	Target          string         `json:"target,omitempty"`
+	Active          bool           `json:"active"`
 	Mode            string         `json:"mode"`
 	CustomApp       string         `json:"customApp"`
 	Installed       bool           `json:"installed"`
@@ -42,13 +47,11 @@ type panelInfo struct {
 }
 type panelResponse struct {
 	panelInfo
-	OK    *bool  `json:"ok"`
-	Error string `json:"error"`
-	Apps  []struct {
-		AppID string `json:"appId"`
-		Boot  *bool  `json:"onboot"`
-	} `json:"apps"`
-	ACRData struct {
+	OK            *bool           `json:"ok"`
+	Error         string          `json:"error"`
+	RegistryError string          `json:"registryError"`
+	Apps          json.RawMessage `json:"apps"`
+	ACRData       struct {
 		Status any `json:"recognitionStatus"`
 	} `json:"acr"`
 	Changed []string `json:"changed"`
@@ -73,6 +76,9 @@ func (d dashboardClient) call(path string, body any) (panelResponse, error) {
 		req.Header.Set("Authorization", "Bearer "+d.token)
 	}
 	timeout := 12 * time.Second
+	if path == "apps?refresh=1" {
+		timeout = 40 * time.Second
+	}
 	if body != nil {
 		timeout = 2 * time.Minute
 	}
@@ -82,11 +88,16 @@ func (d dashboardClient) call(path string, body any) (panelResponse, error) {
 		return response, err
 	}
 	defer res.Body.Close()
+	if res.StatusCode == 401 {
+		return response, errNeedsPair
+	}
 	if json.NewDecoder(io.LimitReader(res.Body, 8<<20)).Decode(&response) != nil {
 		return response, errors.New("Unrecognized Vetro response. Check the dashboard on the TV.")
 	}
-	if res.StatusCode == 401 {
-		return response, errNeedsPair
+	// Vetro also reports the previous launcher's last error on successful status reads.
+	if path == "dock" && res.StatusCode == 200 && response.Mode != "" && (response.OK == nil || *response.OK) {
+		response.Warning = response.Error
+		return response, nil
 	}
 	if response.Error != "" {
 		return response, errors.New(response.Error)
@@ -96,35 +107,26 @@ func (d dashboardClient) call(path string, body any) (panelResponse, error) {
 	}
 	return response, nil
 }
-func (d dashboardClient) inspect() (panelInfo, error) {
+func (d dashboardClient) cleanupInfo() (panelInfo, error) {
 	var p panelInfo
-	dock, e := d.call("dock", nil)
+	privacy, e := d.call("privacy", nil)
+	if e == errNeedsPair {
+		return p, e
+	}
 	if e == nil {
-		p = dock.panelInfo
+		p.ACR = privacy.ACRData.Status
 	}
-	apps, ae := d.call("apps?refresh=1", nil)
-	if ae == nil {
-		for _, a := range apps.Apps {
-			if a.AppID == appID {
-				p.Found = true
-				p.Boot = a.Boot
-			}
-		}
+	data, err := d.call("quick/uninstall", nil)
+	if err == errNeedsPair || err != nil && e != nil {
+		return p, err
 	}
-	if data, err := d.call("privacy", nil); err == nil {
-		p.ACR = data.ACRData.Status
-	}
-	if data, err := d.call("quick/uninstall", nil); err == nil && data.Items != nil {
+	if err == nil && data.Items != nil {
 		p.AppsKnown = true
-		p.Items = nil
 		for _, i := range data.Items {
 			if optional(i) {
 				p.Items = append(p.Items, i)
 			}
 		}
-	}
-	if e != nil && ae != nil && !p.AppsKnown {
-		return p, e
 	}
 	return p, nil
 }
@@ -158,27 +160,17 @@ func (d dashboardClient) change(action, id string) (string, error) {
 	var result panelResponse
 	var err error
 	switch action {
-	case "home", "restore", "boot", "unboot":
+	case "home", "restore":
+		return d.changeHome(action, id)
+	case "boot", "unboot":
 		p, e := d.inspect()
 		if e != nil {
 			return "", e
 		}
-		if action == "boot" || action == "unboot" {
-			if !p.Found || p.Boot == nil {
-				return "", errors.New("This TV does not report a startup setting for Clean Home.")
-			}
-			_, err = d.call("components/action", map[string]any{"action": "flags", "flag": "onboot", "appId": appID, "enabled": action == "boot"})
-		} else if action == "restore" {
-			if p.Mode != "custom" || p.CustomApp != appID {
-				return "", errors.New("Clean Home is not the active launcher.")
-			}
-			_, err = d.call("dock", map[string]string{"action": "disableCustom"})
-		} else {
-			if !p.Found || !p.Installed || p.Mode != "off" || p.CustomAPI || p.CustomAPIActive {
-				return "", errors.New("Install Clean Home and turn off any other custom launcher and its API access in Vetro first.")
-			}
-			_, err = d.call("dock", map[string]string{"action": "enableCustom", "appId": appID})
+		if !p.Found || p.Boot == nil || (id != "" && id != p.Target) {
+			return "", errors.New("Refresh to check the startup setting for Clean Home.")
 		}
+		_, err = d.call("components/action", map[string]any{"action": "flags", "flag": "onboot", "appId": p.Target, "enabled": action == "boot"})
 		if err != nil {
 			return "", err
 		}
@@ -186,19 +178,8 @@ func (d dashboardClient) change(action, id string) (string, error) {
 		if e != nil {
 			return "", e
 		}
-		switch action {
-		case "home":
-			if now.Mode == "custom" && now.CustomApp == appID {
-				return "Vetro reports Clean Home as the launcher. Test Home on the remote.", nil
-			}
-		case "restore":
-			if now.Mode == "off" {
-				return "Samsung Home restored.", nil
-			}
-		default:
-			if now.Boot != nil && *now.Boot == (action == "boot") {
-				return "Startup setting verified. Test it after a full restart.", nil
-			}
+		if now.Target == p.Target && now.Boot != nil && *now.Boot == (action == "boot") {
+			return "Startup setting verified. Test it after a full restart.", nil
 		}
 		return "", errors.New("Could not verify the new setting. Refresh before trying again.")
 	case "tracking-off", "tracking-on", "plus-off", "plus-on":
@@ -266,7 +247,7 @@ func (s *server) panel(id string) (dashboardClient, error) {
 	}
 	page := dashboard(t.IP)
 	if page == "" {
-		return dashboardClient{}, errors.New("No compatible Vetro dashboard detected. Use the TV settings below.")
+		return dashboardClient{}, errors.New("Open Vetro on this TV, check the dashboard connection and refresh.")
 	}
 	return dashboardClient{base: page, token: t.VetroToken}, nil
 }

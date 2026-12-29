@@ -4,6 +4,10 @@
 
 The setup program now has its own version, starting at 1.0.0, separate from the TV app (at 1.6.0). The setup updates itself from its own releases, and installs or updates the app on the TV on the app's own version — so an older setup can still install a newer app. This release carries the non-root Debloat, the direct SmartThings control with no computer bridge, and the honest Home & startup guide.
 
+- New TV setup starts with an unchecked consent box every time.
+- Home & startup recognizes existing Clean Home mappings, including legacy installations. You can switch from Samsung Home, Vetro or another custom launcher after confirmation.
+- Setup verifies the launcher on the TV, reports specific problems and offers a refresh without restarting setup.
+
 ## 1.6.0 (TV app)
 
 - Desktop window with custom controls, glass styling, and options to reduce motion and transparency.

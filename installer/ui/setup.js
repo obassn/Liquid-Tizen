@@ -15,6 +15,8 @@ async function api(name, body) {
   if (!r.ok) throw Error(j.error || "That did not work.");
   return j;
 }
+// Consent belongs to this wizard session, never a saved TV or a previous run.
+var wizardAccepted = false;
 var saving = 0;
 function save() { clearTimeout(saving); saving = setTimeout(function () { api("save", { pick: pick }).catch(function () {}); }, 250); }
 function saveNow() { clearTimeout(saving); return api("save", { pick: pick }); }
@@ -42,7 +44,7 @@ async function follow(show) {
 }
 
 var steps = [
-  { name: "Before we start", ok: function () { return pick.accepted; }, why: "Please read this page and tick the box.",
+  { name: "Before we start", ok: function () { return wizardAccepted; }, why: "Please read this page and tick the box.",
     html: function () {
       return '<div class="welcome"><div><small>GET STARTED</small><h1>Your TV, your way.</h1><p>Build a personal home screen for your Samsung TV in about ten minutes.</p></div><div class="miniTV" aria-hidden="true"><b>09:41</b><i></i><em></em></div></div>'+
         '<div class="needs"><div><b>Same network</b><p>Connect your TV and computer.</p></div><div><b>Samsung account</b><p>Sign in to create a TV certificate.</p></div></div>'+
@@ -52,9 +54,9 @@ var steps = [
         "<li>Samsung can change or block Developer Mode, certificates and installed apps with any update.</li>" +
         "<li>Home and startup controls require compatible TV software and are optional.</li>" +
         "<li>Your certificates and preferences are saved locally.</li></ul>" +
-        '<label class="check"><input type="checkbox" id="accept"' + (pick.accepted ? " checked" : "") + "><span>I have read this and accept that I use this program at my own risk.</span></label>";
+        '<label class="check"><input type="checkbox" id="accept"' + (wizardAccepted ? " checked" : "") + "><span>I have read this and accept that I use this program at my own risk.</span></label>";
     },
-    bind: function () { $("#accept").onchange = function () { pick.accepted = this.checked; save(); frame(); }; } },
+    bind: function () { $("#accept").onchange = function () { wizardAccepted = this.checked; frame(); }; } },
 
   { name: "Your TV", ok: function () { return tv && tv.ready; }, why: "Connect to the TV to continue.",
     html: function () {
@@ -243,11 +245,11 @@ function home() {
   overview = "list"; selectedTV = null;
   paintSide(); paintWelcome(); page.scrollTop = 0; page.focus();
 }
-function addTV() { tv = null; scan = null; data.installed = ""; pick.ip = ""; leaveHome(0); }
+function addTV() { wizardAccepted = false; tv = null; scan = null; data.installed = ""; pick.ip = ""; leaveHome(0); }
 function paintWelcome() {
   page.innerHTML = '<div class="welcome">' + TV_SVG + "<h1>Welcome to Clean Home</h1><p>A clean, fast home screen for Samsung Tizen TVs. Set it up on your TV in a few steps — you choose the name, icon, place and what it shows. Afterwards you can remap the Home button, debloat the TV and more, all from here.</p>" +
     '<div class="row" style="margin-top:24px;justify-content:center"><button id="start" class="main">Set up my TV</button></div></div>';
-  $("#start").onclick = function () { tv = null; scan = null; data.installed = ""; pick.ip = ""; leaveHome(0); };
+  $("#start").onclick = addTV;
   if (news) updateLabel(news);
 }
 function paintHome() {
@@ -364,7 +366,7 @@ async function applyConfig(t, run) {
   var addr = t.port ? t.ip + ":" + t.port : t.ip;
   run.innerHTML = '<div class="bar"><i></i></div><p></p>';
   try {
-    pick.accepted = true; data.installed = "";
+    data.installed = "";
     await saveNow();
     tv = await api("connect", { ip: addr });
     await api("install", {});
@@ -437,12 +439,9 @@ function homeTab(t, ver, early, v, rooted) {
   if (early) return '<div class="message info">On Tizen 5.5 the physical Home button is routed by a protected, root-only system database. It cannot be truly reassigned without rooting the TV, and the old command tricks are blocked on current firmware.</div>' +
     "<h2>Without root: the watcher (script)</h2><p>The reliable non-root way is to reopen Clean Home whenever the TV returns to Samsung Home. The button below runs the whitelisted <code>was_execute</code> relaunch now; a remote shortcut or SmartThings routine can trigger the same script. Samsung Home may flash first — it is a bounce, not a true remap.</p>" + launchBtn +
     '<h3>Revert</h3><p>The watcher changes nothing on the TV, so there is nothing to undo. Just stop triggering it. For a real remap and a clean boot-into-app, set up root on tab 1.</p>';
-  if (!rooted) return '<div class="message info">To truly remap the Home button on Tizen ' + esc(v) + " you need root and the Vetro service. Set that up on the <b>Root</b> tab (step 1) first — then come back here.</div>" +
-    "<h2>Meanwhile: open Clean Home now (script)</h2><p>This runs the whitelisted relaunch script. It opens the launcher without root; it does not capture the physical Home button.</p>" + launchBtn +
-    '<h3>Revert</h3><p>Nothing is changed on the TV by this script, so nothing needs undoing.</p>';
-  return "<p>On Tizen " + esc(v) + " the Home-button target is set through the Vetro service. <b>Use Clean Home</b> binds the physical Home button so it opens Clean Home; the TV app itself captures the other remote keys. <b>Restore</b> puts Samsung Home back.</p>" +
-    '<div id="panel" role="status">Checking the Vetro dashboard…</div><h2>Open Clean Home now</h2><p>Runs the relaunch script, handy for testing before you bind the button.</p>' + launchBtn +
-    '<h3>Revert</h3><p>Press <b>Restore</b> in the panel above to return the Home button to Samsung Home. The same control is on the Remove-root step (tab 1).</p>';
+  return "<p>Choose what opens when you press Home. Vetro runs on the TV, so you can close Setup afterwards.</p>" +
+    '<div id="panel" role="status">Checking the Vetro dashboard…</div>' +
+    '<h2>Open Clean Home now</h2><p>Launch once without changing the Home button.</p>' + launchBtn;
 }
 function rootTab(t, ver, early, v) {
   if (rootedTV(seen[t.id])) {
@@ -453,7 +452,7 @@ function rootTab(t, ver, early, v) {
       "<div><dt>Root service</dt><dd>Vetro · connected</dd></div>" +
       "<div><dt>Launcher</dt><dd>" + (t.version ? "Clean Home " + esc(t.version) : "not installed") + "</dd></div></dl>" +
       "<h3>Open the Vetro dashboard</h3><p>The dashboard runs on the TV itself. Open it in a browser for the raw root controls: " + link("http://" + t.ip + ":8099/", t.ip + ":8099") + " or " + link("http://" + t.ip + ":9000/", ":9000") + ".</p>" +
-      "<h3>Remove root</h3><p>This restores Samsung Home and stops Clean Home from controlling the Home button and boot app. The Vetro app and the root itself stay on the TV — to fully unroot, run " + link("https://github.com/sebastianspicker/tiz0wn", "tiz0wn") + "\u2019s restore with the byte-exact backup you made before rooting.</p>" +
+      "<h3>Restore Samsung Home</h3><p>Remove the Clean Home mapping. Vetro, root and the separate startup setting stay unchanged.</p>" +
       '<div class="row" style="margin-top:10px"><button id="unroot" class="main">Restore Samsung Home</button><span id="unrootrun" style="margin-left:12px"></span></div>';
   }
   return "<h2>Root with Vetro</h2><p>" + link("https://github.com/andrearicci93/vetro", "Vetro") + " lets Clean Home control the Home button and the startup app through system settings. It needs root and runs on roughly Tizen 6–9. It is <b>not</b> available on Tizen 5.5.</p>" +
@@ -488,7 +487,20 @@ async function showPanel(t,cleanup){
  if(!t){box.textContent="Install Clean Home first to manage this TV.";return}
  if(parseFloat(seen[t.id]?.tizen||t.tizen)<6)return;
  let info;
- try{info=await api("panel",{id:t.id})}catch(e){if(e.message==="PAIR"){showPairing(t,box,cleanup);return}box.textContent=e.message;return}
+ function retry(){
+  let b=document.createElement("button");b.textContent="Refresh";
+  b.onclick=()=>{
+   if(changing || !box.isConnected)return;
+   box.textContent="Checking the Vetro dashboard…";
+   showPanel(t,cleanup);
+  };
+  box.append(b);
+ }
+ try{info=await api("panel",{id:t.id,q:cleanup?"cleanup":"home"})}catch(e){
+  if(!box.isConnected)return;
+  if(e.message==="PAIR"){showPairing(t,box,cleanup);return}
+  box.innerHTML='<p>'+esc(e.message)+'</p>';retry();return
+ }
  if(!box.isConnected)return;
  box.innerHTML='<div class="stack"></div><p class="feedback" role="status"></p>';
  const list=box.firstChild,feedback=box.lastChild;
@@ -505,15 +517,27 @@ async function showPanel(t,cleanup){
     do{await new Promise(r=>setTimeout(r,450));job=await api("job");feedback.textContent=job.text}while(job.running);
     if(job.error)throw Error(job.error);
     flash(job.log);if(box.isConnected)await showPanel(t,cleanup);
-   }catch(e){feedback.textContent=e.message}finally{changing=false;list.querySelectorAll('button').forEach(b=>b.disabled=false)}
+   }catch(e){
+    if(e.message==="PAIR" && box.isConnected)showPairing(t,box,cleanup);
+    else feedback.textContent=e.message;
+   }finally{changing=false;list.querySelectorAll('button').forEach(b=>b.disabled=false)}
   }
  }
  if(!cleanup){
-  let active=info.mode==="custom"&&info.customApp==="ClnHome001.Launcher";
-  if(active)action("Home button","Clean Home is selected. Restore Samsung Home to undo this change.","restore","Restore");
-  else if(info.mode==="off"&&info.installed&&info.found&&!info.customApi&&!info.customApiActive)action("Home button","Use Clean Home as the TV launcher. Samsung Home remains installed.","home","Use Clean Home");
-  else action("Home button","Unavailable. Check the installed launcher, Vetro mode and custom API permissions on the TV.");
-  action("Start at boot",info.boot==null?"This TV does not report a startup setting.":(info.boot?"Enabled. ":"Disabled. ")+"Changes the Clean Home boot flag. Standby and cold starts can behave differently.",info.boot==null?null:info.boot?"unboot":"boot",info.boot?"Turn off":"Turn on");
+  const edition=info.target==="tvunlock02.Launcher"?"Clean Home (legacy)":"Clean Home";
+  if(info.homeIssue)action("Home button",info.homeIssue);
+  else if(info.active){
+   const current=info.customApp==="tvunlock02.Launcher"?"Clean Home (legacy)":"Clean Home";
+   action("Home button",current+" is selected. Press Home on the remote to test it. Restore returns Home to Samsung.","restore","Restore",info.customApp);
+  }else if(info.found && info.target && ["off","vetro","custom"].includes(info.mode)){
+   let text=info.mode==="vetro"?"Turn off the Vetro launcher and switch Home to "+edition+".":
+    info.mode==="custom"?"Replace "+info.customApp+" with "+edition+". The previous app may lose Vetro API access.":
+    "Switch Home from Samsung to "+edition+".";
+   action("Home button",text+" Samsung Home remains installed.","home","Use Clean Home",info.mode+"|"+(info.customApp||"")+"|"+info.target);
+  }else action("Home button","Refresh to check the launcher and installed apps in Vetro.");
+  if(info.warning)action("Last Vetro message",info.warning);
+  action("Start at boot",info.boot==null?"This TV does not report a startup setting.":(info.boot?"Enabled. ":"Disabled. ")+"Changes the Clean Home boot flag. Standby and cold starts can behave differently.",info.boot==null?null:info.boot?"unboot":"boot",info.boot?"Turn off":"Turn on",info.target);
+  retry();
  }else{
   action("Viewing data (ACR)","Recognition status reported by TV — "+(info.acrStatus??"Unknown")+". Change consent on the TV.");
   for(let [key,title,desc] of [["tracking","Advertising & tracking","Affects viewing data, ad players, analytics, personalization and some privacy screens. Smart Hub ads may remain."],["plus","Samsung TV Plus","Affects the TV Plus app, streaming player, helpers and power-on setting."]]){
@@ -563,7 +587,7 @@ async function guide(t, tab) {
     if (iv) iv.onclick = function () { apps(); };
     var ur = $("#unroot");
     if (ur) ur.onclick = async function () {
-      if (!await approved("Restore Samsung Home", "Stops Clean Home controlling the Home button and boot app. Target TV — " + (t.name || t.ip))) return;
+      if (!await approved("Restore Samsung Home", "Only the Home button changes. The startup setting stays unchanged. Target TV — " + (t.name || t.ip))) return;
       ur.disabled = true; var r = $("#unrootrun"); r.textContent = "Restoring…";
       try { await api("panel-action", { id: t.id, q: "restore" }); var job; do { await new Promise(function (res) { setTimeout(res, 450); }); job = await api("job"); r.textContent = job.text; } while (job.running); if (job.error) throw Error(job.error); r.innerHTML = '<span class="state-ok">Samsung Home restored.</span>'; }
       catch (e) { r.innerHTML = '<span class="state-old">' + esc(e.message) + "</span>"; ur.disabled = false; }
@@ -733,9 +757,9 @@ async function reload() { var fresh = await api("state"); data.tvs = fresh.tvs |
 async function act(button, t) {
   if (button.dataset.do === "debloat") { debloatPage(t); return; }
   if (button.dataset.do === "guide") { guide(t); return; }
-  if (button.dataset.do === "forget") { await api("forget", { id: t.id }); await reload(); if (data.tvs.length) paintHome(); else leaveHome(0); return; }
+  if (button.dataset.do === "forget") { await api("forget", { id: t.id }); await reload(); if (data.tvs.length) paintHome(); else addTV(); return; }
   if (button.dataset.do === "edit") {
-    pick = JSON.parse(JSON.stringify(t.pick)); pick.accepted = true; pick.newsIds = pick.newsIds || []; pick.newsCustom = pick.newsCustom || [];
+    pick = JSON.parse(JSON.stringify(t.pick)); wizardAccepted = true; pick.newsIds = pick.newsIds || []; pick.newsCustom = pick.newsCustom || [];
     tv = null; data.installed = ""; button.disabled = true; button.textContent = "Connecting…";
     await saveNow().catch(function () {});
     try { tv = await api("connect", { ip: t.port ? t.ip + ":" + t.port : t.ip }); leaveHome(2); } catch (e) { leaveHome(1); tell(e.message); }
@@ -787,6 +811,4 @@ document.getElementById("quit").onclick = quit;
   if (data.tvs.length) { home(); if(autoCheck())check();else{news={version:data.version,offline:true};paintHome();look()} return; }
   if(autoCheck())checkDesktop();
   draw();
-  if (pick.accepted && pick.ip) { try { tv = await api("connect", { ip: pick.ip }); if (step === 1) draw(); else frame(); } catch (e) {} }
-  if (pick.bridge && tv) try { bridgeFolder = (await api("bridge", {})).folder; } catch (e) {}
 })();
