@@ -182,3 +182,5 @@ h2{font-size:19px;margin:28px 0 12px;letter-spacing:-.01em}
 #launchrun,#unrootrun{font-size:14px}
 /* message callouts a touch softer */
 .message{line-height:1.5}
+#cancelwiz{margin-top:auto;justify-content:center;text-align:center;border-top:1px solid var(--line);border-radius:0 0 14px 14px;padding-top:14px}
+#cancelwiz:hover:not(:disabled){background:var(--fill)}

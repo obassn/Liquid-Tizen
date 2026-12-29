@@ -42,7 +42,7 @@ async function follow(show) {
 }
 
 var steps = [
-  { name: "Before you start", ok: function () { return pick.accepted; }, why: "Please read this page and tick the box.",
+  { name: "Before we start", ok: function () { return pick.accepted; }, why: "Please read this page and tick the box.",
     html: function () {
       return '<div class="welcome"><div><small>GET STARTED</small><h1>Your TV, your way.</h1><p>Build a personal home screen for your Samsung TV in about ten minutes.</p></div><div class="miniTV" aria-hidden="true"><b>09:41</b><i></i><em></em></div></div>'+
         '<div class="needs"><div><b>Same network</b><p>Connect your TV and computer.</p></div><div><b>Samsung account</b><p>Sign in to create a TV certificate.</p></div></div>'+
@@ -243,11 +243,11 @@ function home() {
   overview = "list"; selectedTV = null;
   paintSide(); paintWelcome(); page.scrollTop = 0; page.focus();
 }
-function addTV() { tv = null; scan = null; data.installed = ""; pick.ip = ""; leaveHome(1); }
+function addTV() { tv = null; scan = null; data.installed = ""; pick.ip = ""; leaveHome(0); }
 function paintWelcome() {
   page.innerHTML = '<div class="welcome">' + TV_SVG + "<h1>Welcome to Clean Home</h1><p>A clean, fast home screen for Samsung Tizen TVs. Set it up on your TV in a few steps — you choose the name, icon, place and what it shows. Afterwards you can remap the Home button, debloat the TV and more, all from here.</p>" +
     '<div class="row" style="margin-top:24px;justify-content:center"><button id="start" class="main">Set up my TV</button></div></div>';
-  $("#start").onclick = function () { tv = null; scan = null; data.installed = ""; pick.ip = ""; leaveHome(1); };
+  $("#start").onclick = function () { tv = null; scan = null; data.installed = ""; pick.ip = ""; leaveHome(0); };
   if (news) updateLabel(news);
 }
 function paintHome() {
@@ -260,7 +260,7 @@ function paintHome() {
   }).join("") + "</div>" + noteBox() + '<div class="row" style="margin-top:20px"><button id="add">Set up another TV</button><button id="again">Check again</button></div>' +
     (news && news.setup ? '<div class="card" style="margin-top:22px"><b style="font-weight:500">New in ' + esc(latest) + '</b><p style="white-space:pre-line">' + esc((news.notes || "").replace(/[#*`]/g, "").trim().slice(0, 1200)) + "</p><p>There is also a newer setup program: " + link(news.page, "download page") + ".</p></div>" : "") +
     "<p style='margin-top:18px;font-size:14px'>An update keeps the settings you changed on the TV.</p>";
-  $("#add").onclick = function () { tv = null; scan = null; data.installed = ""; pick.ip = ""; leaveHome(1); };
+  $("#add").onclick = function () { tv = null; scan = null; data.installed = ""; pick.ip = ""; leaveHome(0); };
   $("#again").onclick = check; if(news)updateLabel(news);
   page.querySelectorAll("[data-do]").forEach(function (b) { b.onclick = function () { act(b, data.tvs.find(function (t) { return t.id === b.closest("[data-tv]").dataset.tv; })); }; });
   page.querySelectorAll(".tvcard").forEach(function (c) { c.onclick = function (e) { if (e.target.closest("[data-do]")) return; tvInfo(c.dataset.tv); }; });
@@ -415,6 +415,7 @@ function editExtras(t, host) {
 
 // The sidebar list of TVs. Selecting one opens its panel; it is shown in list, tv and page modes.
 function paintSide() {
+  var cw = document.getElementById("cancelwiz"); if (cw) cw.hidden = true;
   var box = document.getElementById("tvlist"); if (!box) return;
   if (!data.tvs.length || overview === false) { box.innerHTML = ""; box.hidden = true; return; }
   box.hidden = false;
@@ -689,6 +690,7 @@ function paintApps() {
   };
 }
 document.getElementById("apps").onclick = apps;
+document.getElementById("cancelwiz").onclick = function () { note = null; home(); };
 // A file dropped beside the field must not replace this page.
 ["dragover", "drop"].forEach(function (n) { document.addEventListener(n, function (e) { e.preventDefault(); }); });
 
@@ -725,6 +727,7 @@ function frame() {
   // Wizard: show only the numbered steps — no TV list, no "Your TVs" / "Install another app".
   var tl = document.getElementById("tvlist"); if (tl) { tl.hidden = true; tl.innerHTML = ""; }
   document.getElementById("tvs").hidden = true;
+  document.getElementById("cancelwiz").hidden = false;
   var far = reach();
   document.getElementById("apps").hidden = true;
   document.getElementById("steps").innerHTML = steps.map(function (s, i) { return '<li><button data-step="' + i + '" class="' + (i === step ? "now" : i < far ? "done" : "") + '"' + (i > far ? " disabled" : "") + (i === step ? ' aria-current="step"' : "") + "><i>" + (i < far && i !== step ? "✓" : i + 1) + "</i><span>" + s.name + "</span></button></li>"; }).join("");
