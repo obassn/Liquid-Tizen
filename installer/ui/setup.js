@@ -591,7 +591,12 @@ async function debloatPage(t, tab) {
     page.querySelectorAll("[data-tab]").forEach(function (b) { b.onclick = function () { debloatPage(t, b.dataset.tab); }; });
     paintSide();
   }
-  if (tab === "privacy") { shell(privacyTab(v)); return; }
+  if (tab === "privacy") {
+    var prooted = rootedTV(seen[t.id]);
+    shell((prooted ? '<p>Rooted TV: Clean Home switches these off directly through Vetro — viewing data (ACR), advertising &amp; tracking and Samsung TV Plus. The rest are manual TV steps below.</p><div id="panel" role="status">Checking the Vetro dashboard…</div><hr>' : "") + privacyTab(v));
+    if (prooted) showPanel(t, true);
+    return;
+  }
   if (tab === "tips") { shell(tipsTab()); return; }
   shell("<p>Loading the app list from the TV…</p>");
   var list;
@@ -599,38 +604,67 @@ async function debloatPage(t, tab) {
   catch (e) { var p = page.querySelector(".sub"); if (p) p.innerHTML = '<div class="message">' + esc(e.message) + "</div>"; return; }
   if (overview !== "debloat" || selectedTV !== t.id) return;
   var removed = t.removed || [];
+  var rooted = rootedTV(seen[t.id]);
   var safe = (list || []).filter(function (a) { return a.safe; }), locked = (list || []).filter(function (a) { return !a.safe; });
-  var rows = safe.length ? safe.map(function (a) {
-    return '<label class="pick" style="cursor:pointer"><input type="checkbox" class="rm" value="' + esc(a.id) + '"><div><b>' + esc(a.name) + "</b><span>" + esc(a.id) + "</span></div></label>";
+  var rows = safe.length ? safe.map(function (a, i) {
+    return '<div class="pick"><input type="checkbox" class="rm" value="' + esc(a.id) + '" id="rm' + i + '"><label for="rm' + i + '" class="grow" style="cursor:pointer;display:block;min-width:0"><b>' + esc(a.name) + "</b><span>" + esc(a.id) + '</span></label><button class="rmone" data-id="' + esc(a.id) + '" data-name="' + esc(a.name) + '">Uninstall</button></div>';
   }).join("") : '<p style="opacity:.7">No removable store apps were found on this TV.</p>';
-  shell('<div class="message">Only apps you installed or that came from the Samsung store are listed. System apps are hidden and never touched — removing those can stop the TV starting. No root or Vetro needed. Removals stay after a reboot; store apps can be reinstalled from the Samsung Apps store, and a factory reset brings every preinstalled app back.</div>' +
+  var tvplus = rooted ? '<div class="card" style="margin:0 0 16px"><div class="tool" style="border:0;background:none;padding:0;margin:0"><div><b>Samsung TV Plus</b><p style="margin:2px 0 0;font-size:14px;opacity:.75">Disable the TV Plus app, its streaming player and its launch at power-on.</p></div><div class="row"><button id="plusoff">Disable</button><button id="pluson" class="plain">Re-enable</button></div></div><div id="plusrun" style="margin-top:8px"></div></div>' : "";
+  shell(tvplus + '<div class="message">Only apps you installed or that came from the Samsung store are listed. System apps are hidden and never touched — removing those can stop the TV starting. No root or Vetro needed. Removals stay after a reboot; store apps can be reinstalled from the Samsung Apps store, and a factory reset brings every preinstalled app back.</div>' +
     (removed.length ? '<p style="margin-top:14px;font-size:14px">Already removed from this TV: ' + esc(removed.join(", ")) + "</p>" : "") +
     '<div class="list" style="margin-top:14px">' + rows + "</div>" +
     (safe.length ? '<div class="row" style="margin-top:14px"><button id="rmgo" class="main">Remove selected</button><span id="rmcount" style="opacity:.7"></span></div>' : "") +
     '<div id="rmrun"></div>' +
-    '<p style="margin-top:18px;font-size:13px;opacity:.6">' + esc(String(locked.length)) + " system apps are protected and not shown.</p>");
-  function picked() { return [].slice.call(page.querySelectorAll(".rm:checked")).map(function (c) { return c.value; }); }
-  function count() { var n = picked().length, c = $("#rmcount"); if (c) c.textContent = n ? n + " selected" : ""; }
-  page.querySelectorAll(".rm").forEach(function (c) { c.onchange = count; });
-  var go = $("#rmgo"); if (go) go.onclick = async function () {
-    var sel = picked(); if (!sel.length) return;
-    go.disabled = true; var run = $("#rmrun"); run.innerHTML = '<div class="bar" style="margin-top:14px"><i></i></div><p></p>';
+    '<p style="margin-top:18px;font-size:13px;opacity:.6">' + esc(String(locked.length)) + " system apps are protected and not shown." + (rooted ? "" : " Samsung TV Plus needs root to disable — set it up under Home &amp; startup › Root.") + "</p>");
+  async function doRemove(sel, run, btn) {
+    if (!sel.length) return false;
+    if (btn) btn.disabled = true; run.innerHTML = '<div class="bar" style="margin-top:14px"><i></i></div><p></p>';
     try {
       await api("debloat", { ip: addr, apps: sel });
       var job = await follow(function (j) { var i = run.querySelector("i"), p = run.querySelector("p"); if (i) i.style.width = j.percent + "%"; if (p) p.textContent = j.text; });
       var pre = job.log ? '<pre style="white-space:pre-wrap;font-size:12px;opacity:.7;margin-top:8px">' + esc(job.log) + "</pre>" : "";
-      run.innerHTML = (job.error ? '<div class="message">' + esc(job.error) + "</div>" : '<div class="message good">Done. Removed ' + sel.length + " app" + (sel.length > 1 ? "s" : "") + ". Check the TV’s app list to confirm.</div>") + pre;
+      run.innerHTML = (job.error ? '<div class="message">' + esc(job.error) + "</div>" : '<div class="message good">Done. Removed ' + sel.length + " app" + (sel.length > 1 ? "s" : "") + ". Check the TV\u2019s app list to confirm.</div>") + pre;
       await reload().catch(function () {});
-    } catch (e) { run.innerHTML = '<div class="message">' + esc(e.message) + "</div>"; }
-    go.disabled = false;
+      return !job.error;
+    } catch (e) { run.innerHTML = '<div class="message">' + esc(e.message) + "</div>"; return false; }
+    finally { if (btn) btn.disabled = false; }
+  }
+  function picked() { return [].slice.call(page.querySelectorAll(".rm:checked")).map(function (c) { return c.value; }); }
+  function count() { var n = picked().length, c = $("#rmcount"); if (c) c.textContent = n ? n + " selected" : ""; }
+  page.querySelectorAll(".rm").forEach(function (c) { c.onchange = count; });
+  page.querySelectorAll(".rmone").forEach(function (b) {
+    b.onclick = async function () {
+      if (!await approved("Uninstall " + b.dataset.name, "Deletes this app and its data from the TV. Target TV — " + (t.name || t.ip))) return;
+      if (await doRemove([b.dataset.id], $("#rmrun"), b)) debloatPage(t, "remove");
+    };
+  });
+  var go = $("#rmgo"); if (go) go.onclick = async function () {
+    var sel = picked(); if (!sel.length) return;
+    await doRemove(sel, $("#rmrun"), go);
   };
+  if (rooted) {
+    var pr = $("#plusrun");
+    function plusAct(q, verb) {
+      return async function () {
+        if (!await approved(verb + " Samsung TV Plus", "Target TV — " + (t.name || t.ip))) return;
+        var btn = this; btn.disabled = true; pr.innerHTML = '<span style="opacity:.7">Working…</span>';
+        try { await api("panel-action", { id: t.id, q: q }); var job; do { await new Promise(function (r) { setTimeout(r, 450); }); job = await api("job"); pr.textContent = job.text; } while (job.running); if (job.error) throw Error(job.error); pr.innerHTML = '<span class="state-ok">Done.</span>'; }
+        catch (e) { pr.innerHTML = '<span class="state-old">' + esc(e.message) + "</span>"; }
+        btn.disabled = false;
+      };
+    }
+    var po = $("#plusoff"); if (po) po.onclick = plusAct("plus-off", "Disable");
+    var pe = $("#pluson"); if (pe) pe.onclick = plusAct("plus-on", "Enable");
+  }
 }
 function privacyTab(v) {
-  return "<p>These are manual steps on the TV — they cannot be changed over SDB. Menu names vary by region and year.</p>" +
+  return "<h3>Manual TV steps</h3><p>These are set on the TV itself; menu names vary by region and year. On a rooted TV the Vetro controls above flip most of them for you.</p>" +
     '<ol class="guide"><li><b>Open Settings → General' + (parseFloat(v) >= 6.5 ? " &amp; Privacy" : "") + " → Terms &amp; Privacy.</b></li>" +
     "<li><b>Turn off Viewing Information Services</b><p>This is ACR (automatic content recognition) — it fingerprints what is on screen, including HDMI inputs, to build an ad and viewing profile.</p></li>" +
     "<li><b>Turn off Interest-Based Advertising.</b></li>" +
-    "<li><b>Where present, turn off Smart Hub personalization.</b></li></ol>";
+    "<li><b>Where present, turn off Smart Hub personalization.</b></li>" +
+    "<li><b>Voice &amp; microphone.</b><p>Settings → General → Voice (or System Manager → Voice Assistant): set the assistant to Off and turn off Voice Recognition / always-listening. A mic remote also has a physical switch.</p></li>" +
+    "<li><b>Bixby and other assistants.</b><p>Turn off Bixby Voice wake-up and any Google or Alexa assistant you do not use.</p></li></ol>";
 }
 function tipsTab() {
   return "<h2>How removal works</h2><p>Apps are uninstalled over SDB with no root. Only store apps (short package IDs) are listed and safe; platform apps (org.tizen.*, com.samsung.*) are hidden and never touched, because removing one can break the TV launcher. Removals persist across reboots; store apps reinstall from the Samsung Apps store; a factory reset restores everything.</p>" +
