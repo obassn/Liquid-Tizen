@@ -236,14 +236,21 @@ function allSources() { return data.sources.concat(pick.newsCustom || []); }
 var overview = false, news = null, seen = {}, looking = false;
 function older(a, b) { var x = a.split(".").map(Number), y = b.split(".").map(Number); for (var i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); return false; }
 function home() {
-  overview = "list"; note = null; clearTimeout(timer);
-  document.getElementById("steps").innerHTML = ""; document.getElementById("tvs").hidden = true; document.getElementById("apps").hidden = false;
+  overview = "list"; selectedTV = null; note = null; clearTimeout(timer);
+  document.getElementById("steps").innerHTML = ""; document.getElementById("tvs").hidden = true; document.getElementById("apps").hidden = !data.tvs.length;
   document.querySelector("section footer").hidden = true;
-  paintHome(); page.scrollTop = 0; page.focus();
+  paintSide(); paintHome(); page.scrollTop = 0; page.focus();
+}
+function paintWelcome() {
+  page.innerHTML = '<div class="welcome">' + TV_SVG + "<h1>Welcome to Clean Home</h1><p>A clean, fast home screen for Samsung Tizen TVs. Set it up on your TV in a few steps — you choose the name, icon, place and what it shows. Afterwards you can remap the Home button, debloat the TV and more, all from here.</p>" +
+    '<div class="row" style="margin-top:24px;justify-content:center"><button id="start" class="main">Set up my TV</button></div></div>';
+  $("#start").onclick = function () { tv = null; scan = null; data.installed = ""; pick.ip = ""; leaveHome(1); };
+  if (news) updateLabel(news);
 }
 function paintHome() {
+  if (!data.tvs.length) { paintWelcome(); return; }
   var latest = news && news.version;
-  page.innerHTML = "<h1>Your TVs</h1><p>" + (!news ? "Checking for updates…" : news.offline ? "Automatic checks are off." : news.problem ? esc(news.problem) + " This setup contains version " + esc(latest) + "." : "Newest version: " + esc(latest) + ".") + "</p><div class='list' style='margin-top:22px'>" + data.tvs.map(function (t) {
+  page.innerHTML = "<h1>Your TVs</h1><p>" + (!news ? "Checking the TV…" : news.offline ? "" : news.problem ? esc(news.problem) : "Select a TV to see its details, or set up another.") + "</p><div class='list' style='margin-top:22px'>" + data.tvs.map(function (t) {
     var due = data.appVersion && (!t.version || older(t.version, data.appVersion));
     return '<div class="card tvcard" data-tv="' + t.id + '"><img src="' + (t.pick.icon === "own" ? t.pick.iconData : "icons/" + esc(t.pick.icon) + ".png") + '" alt="" width="64" height="64"><div class="grow"><b>' + esc(t.name || t.model) + "</b><p>" + esc(t.pick.name) + ", " + (t.version ? "version " + esc(t.version) : "version not known") + (data.appVersion && !due ? ". Up to date." : due ? ". <span class='state-ok'>Update to " + esc(data.appVersion) + "</span>" : "") + "</p>" + stateHTML(t) + '<div class="run"></div></div><div class="acts">' +
       '<button data-do="update" class="' + (due ? "main" : "") + '"' + (latest ? "" : " disabled") + ">" + (due || !latest ? "Update" : "Install again") + '</button><button data-do="edit">Change settings</button><button data-do="guide">Home &amp; startup</button><button data-do="debloat">Debloat</button><button data-do="forget" class="plain" title="Only removes it from this list">Remove</button></div></div>';
@@ -253,26 +260,143 @@ function paintHome() {
   $("#add").onclick = function () { tv = null; scan = null; data.installed = ""; pick.ip = ""; leaveHome(1); };
   $("#again").onclick = check; if(news)updateLabel(news);
   page.querySelectorAll("[data-do]").forEach(function (b) { b.onclick = function () { act(b, data.tvs.find(function (t) { return t.id === b.closest("[data-tv]").dataset.tv; })); }; });
+  page.querySelectorAll(".tvcard").forEach(function (c) { c.onclick = function (e) { if (e.target.closest("[data-do]")) return; tvInfo(c.dataset.tv); }; });
 }
 function stateHTML(t) {
   var s = seen[t.id];
   if (!s) return looking ? "<p style='font-size:14px'>Looking for the TV…</p>" : "";
   return "<p style='font-size:14px'>" + (s.port ? "<span class='state-ok'>Connected" + (s.dashboard ? " · Vetro detected" : "") + "</span>" : s.on ? "<span class='state-old'>" + esc(s.help) + "</span>" : "The TV is off or has a new address. Update looks for it.") + "</p>";
 }
-async function look() { looking = true; try { seen = await api("probe", {}); await reload(); } catch (e) {} looking = false; if (overview === "list" && !page.querySelector(".bar")) paintHome(); }
-function guideHTML(t,state,cleanup){
- var v=state?.tizen||t.tizen||'',ver=parseFloat(v)||0,early=ver>0&&ver<6;
- return '<small class="eyebrow">'+esc(t.name||t.model||t.ip)+(v?'　/　Tizen '+esc(v):'')+'</small><h1>Home &amp; startup</h1>'+
- '<h2>Open Clean Home now</h2><p>This opens the launcher on the TV. It works on any model without root, and is the reliable way to jump to Clean Home.</p>'+
- '<div class="row" style="margin-top:12px"><button id="launchnow" class="main">Open on the TV</button><span id="launchrun" style="margin-left:12px"></span></div>'+
- (early?
-  '<h2>Remapping the Home button on Tizen 5.5</h2><div class="message">On Tizen 5.5 the physical Home button cannot be rebound without root. It is routed by a protected system database that only root can write — there is no supported non-root way, and the command tricks older guides use are blocked on current firmware. Everything below is optional and carries real risk.</div>'+
-  '<h2>Without root: the watcher</h2><p>The only non-root approach is to reopen Clean Home whenever the TV returns to Samsung Home — using the button above, a remote shortcut, or a SmartThings routine that launches the app. Samsung Home still flashes first; it is a bounce, not a true remap.</p>'+
-  '<h2>With root (advanced, at your own risk)</h2><p>Rooting the TV lets you truly remap Home and set a boot app. '+link("https://github.com/sebastianspicker/tiz0wn","tiz0wn")+' documents a reversible method for 2020 Tizen 5.5 sets (it keeps a byte-exact backup and can roll back). It is a real exploit on your own hardware: it can brick the TV, voids the warranty, and the steps are specific to your exact model and firmware. Read its instructions fully and back up first. Setup does not root the TV for you.</p>'
-  :
-  '<div id="panel" role="status">Checking TV capabilities…</div>'+
-  '<h2>Startup options</h2><p>On the TV, open Settings → '+(ver>=6.5?'General &amp; Privacy → Start Screen Options':'General → Smart Features')+'. Turn off automatic Smart Hub startup and try Autorun Last App if available. Support varies by model.</p>'+
-  '<h2>Advanced controls</h2><p>True Home-button and boot control on this version use an existing compatible '+link("https://github.com/andrearicci93/vetro","Vetro")+' installation on the TV. No PC is needed after a supported change. Setup does not install root.</p>');
+async function look() { looking = true; try { seen = await api("probe", {}); await reload(); } catch (e) {} looking = false; if (overview === "list" && !page.querySelector(".bar")) paintHome(); if (overview === "tv" && selectedTV) tvInfo(data.tvs.find(function (t) { return t.id === selectedTV; }) || selectedTV); paintSide(); }
+
+// A flat, theme-aware TV drawing for the TV panel.
+var TV_SVG = '<svg viewBox="0 0 240 180" fill="none" role="img" aria-label="TV" class="tvart"><rect x="16" y="16" width="208" height="124" rx="10" fill="currentColor" fill-opacity="0.08" stroke="currentColor" stroke-width="4"/><rect x="28" y="28" width="184" height="100" rx="5" stroke="currentColor" stroke-width="2" stroke-opacity="0.35"/><path d="M120 140v16" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><path d="M86 164h68" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg>';
+
+// decodeModel reads a Samsung model number into screen size, year, tech and a readable tier. The
+// series letter encodes the year (2025 is F; Samsung skipped E). Verified against Samsung's guide.
+function decodeModel(model) {
+  var result = { size: null, year: null, series: "", tier: "", tech: "" };
+  if (!model || typeof model !== "string") return result;
+  var s = model.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (!s) return result;
+  var YEAR = { H: 2014, J: 2015, K: 2016, M: 2017, N: 2018, R: 2019, T: 2020, A: 2021, B: 2022, C: 2023, D: 2024, F: 2025 };
+  var prefix = "", size = null, remainder = s;
+  var full = s.match(/^(UE|UN|UA|QE|QN|QA|QF|GQ|KQ)(\d{2})(.+)$/);
+  if (full) { prefix = full[1]; size = parseInt(full[2], 10); remainder = full[3]; }
+  var qCore = /^(QN|Q|LS|S)(\d{2,3})([A-Z])/, lCore = /^([A-Z])(U)(\d{3,4})/, lCoreOld = /^([A-Z])(\d{4})/;
+  var startsU = prefix.charAt(0) === "U", startsQ = prefix.charAt(0) === "Q" || prefix.charAt(0) === "G" || prefix.charAt(0) === "K";
+  if (full) {
+    var ok = startsU ? (lCore.test(remainder) || lCoreOld.test(remainder)) : qCore.test(remainder);
+    if (!ok) { prefix = ""; size = null; remainder = s; startsU = false; startsQ = false; }
+  }
+  var series = "", yearLetter = "", tech = "", numeric = "", group = "", m;
+  if (startsU) { m = remainder.match(lCore) || remainder.match(lCoreOld); if (m) { series = m[0]; yearLetter = m[1]; numeric = m[m.length - 1]; tech = "LED"; } }
+  else if (startsQ) { m = remainder.match(qCore); if (m) { series = m[0]; group = m[1]; numeric = m[2]; yearLetter = m[3]; } }
+  else { m = remainder.match(qCore); if (m) { series = m[0]; group = m[1]; numeric = m[2]; yearLetter = m[3]; } else { m = remainder.match(lCore) || remainder.match(lCoreOld); if (m) { series = m[0]; yearLetter = m[1]; numeric = m[m.length - 1]; tech = "LED"; } } }
+  if (tech === "" && group) { tech = group === "QN" ? "Neo QLED" : group === "LS" ? "The Frame" : group === "S" ? "OLED" : group === "Q" ? "QLED" : ""; }
+  if (size && size >= 10 && size <= 120) result.size = size;
+  result.series = series; result.tech = tech;
+  if (yearLetter && YEAR.hasOwnProperty(yearLetter)) result.year = YEAR[yearLetter];
+  var firstDigit = numeric ? parseInt(numeric.charAt(0), 10) : 0, is8K = numeric.length === 3;
+  if (tech === "LED") { var base = result.year && result.year >= 2020 ? "Crystal UHD" : "LED", qual = firstDigit === 7 ? "Entry " : firstDigit >= 8 ? "Premium " : ""; result.tier = qual + base + " 4K"; }
+  else if (tech === "QLED") result.tier = is8K ? "QLED 8K" : "QLED 4K";
+  else if (tech === "Neo QLED") result.tier = is8K ? "Neo QLED 8K" : "Neo QLED 4K";
+  else if (tech === "OLED") result.tier = "OLED 4K";
+  else if (tech === "The Frame") result.tier = "The Frame (QLED)";
+  else result.tier = "";
+  return result;
+}
+function rootedTV(s) { return !!(s && (s.rooted || s.dashboard || (s.hostIP && /^127\./.test(s.hostIP)))); }
+
+// The TV panel: the picture, the facts, and the ways into its pages. This is the home of a TV.
+var selectedTV = null;
+async function tvInfo(t) {
+  if (typeof t === "string") t = data.tvs.find(function (x) { return x.id === t; });
+  if (!t) { home(); return; }
+  overview = "tv"; selectedTV = t.id; note = null; clearTimeout(timer); page.scrollTop = 0;
+  document.getElementById("steps").innerHTML = ""; document.querySelector("section footer").hidden = true;
+  var s = seen[t.id] || {}, dec = decodeModel(t.model), v = s.tizen || t.tizen || "";
+  var due = data.appVersion && t.version && older(t.version, data.appVersion);
+  var facts = [["Model", t.model || "—"], ["Screen", dec.size ? dec.size + '"' : "—"], ["Year", dec.year || "—"], ["Tizen", v || "—"], ["Root", rootedTV(s) ? "Rooted" : "Not rooted"], ["Clean Home", t.version ? "Installed · " + t.version : "Not installed"]];
+  page.innerHTML = '<div class="tvhero">' + TV_SVG + '<div><h1>' + esc(t.name || t.model || t.ip) + '</h1><p class="eyebrow">' + esc(dec.tier || "Samsung TV") + (v ? "　/　Tizen " + esc(v) : "") + '</p></div></div>' +
+    '<div class="facts">' + facts.map(function (f) { return '<div><span>' + esc(f[0]) + '</span><b>' + esc(String(f[1])) + "</b></div>"; }).join("") + "</div>" +
+    (s.on === false ? '<div class="message" style="margin-top:14px">The TV is off or has a new address. It is found again when it is on.</div>' : "") +
+    (t.version && due ? '<div class="message good" style="margin-top:14px">A newer app (' + esc(data.appVersion) + ") is ready to install.</div>" : "") +
+    '<div class="run" style="margin-top:14px"></div>' +
+    '<div class="row" style="margin-top:16px">' +
+    (t.version ? '<button data-go="update" class="' + (due ? "main" : "") + '">' + (due ? "Update app to " + esc(data.appVersion) : "Reinstall app") + "</button>" : '<button data-go="install" class="main">Install Clean Home</button>') +
+    '<button data-go="guide">Home &amp; startup</button><button data-go="debloat">Debloat</button></div>' +
+    "<h2>Customize</h2><div class=\"row\"><button data-go=\"edit\">Name &amp; icon</button><button data-go=\"extras\">Extras: SmartThings, Spotify</button></div>" + noteBox();
+  page.focus();
+  var addr = t.port ? t.ip + ":" + t.port : t.ip;
+  function openWizard(stepIdx) {
+    pick = JSON.parse(JSON.stringify(t.pick)); pick.accepted = true; pick.newsIds = pick.newsIds || []; pick.newsCustom = pick.newsCustom || [];
+    tv = null; data.installed = "";
+    return saveNow().catch(function () {}).then(function () {
+      return api("connect", { ip: addr }).then(function (c) { tv = c; leaveHome(stepIdx); }, function (e) { leaveHome(1); tell(e.message); });
+    });
+  }
+  page.querySelectorAll("[data-go]").forEach(function (b) {
+    b.onclick = async function () {
+      var k = b.dataset.go;
+      if (k === "guide") return guide(t);
+      if (k === "debloat") return debloatPage(t);
+      if (k === "edit") return openWizard(2);
+      if (k === "extras") return openWizard(findStep("Extras"));
+      // update, reinstall or first install — run it here against this panel's progress bar
+      page.querySelectorAll("button").forEach(function (x) { x.disabled = true; });
+      var run = page.querySelector(".run"); tell(""); run.innerHTML = '<div class="bar"><i></i></div><p></p>';
+      try {
+        await api("update", { id: t.id, ip: addr });
+        var job = await follow(function (j) { run.querySelector("i").style.width = j.percent + "%"; run.querySelector("p").textContent = j.text; });
+        if (job.error) throw Error(job.error);
+        await reload(); note = { text: job.log, good: true };
+      } catch (e) { note = { text: e.message }; }
+      tvInfo(data.tvs.find(function (x) { return x.id === t.id; }) || t);
+    };
+  });
+  paintSide();
+}
+function findStep(name) { for (var i = 0; i < steps.length; i++) if (steps[i].name === name) return i; return 0; }
+
+// The sidebar list of TVs. Selecting one opens its panel; it is shown in list, tv and page modes.
+function paintSide() {
+  var box = document.getElementById("tvlist"); if (!box) return;
+  if (!data.tvs.length) { box.innerHTML = ""; box.hidden = true; return; }
+  box.hidden = false;
+  box.innerHTML = data.tvs.map(function (t) {
+    var dec = decodeModel(t.model);
+    return '<button class="tvrow' + (selectedTV === t.id && overview !== "list" ? " now" : "") + '" data-tv="' + t.id + '"><svg viewBox="0 0 24 18" class="mini"><rect x="2" y="2" width="20" height="12" rx="2"/><path d="M8 16h8"/></svg><span><b>' + esc(t.name || t.model) + "</b><em>" + esc(dec.size ? dec.size + '" · ' : "") + (t.version ? "installed" : "not installed") + "</em></span></button>";
+  }).join("");
+  box.querySelectorAll("[data-tv]").forEach(function (b) { b.onclick = function () { tvInfo(b.dataset.tv); }; });
+}
+// The TV crumb shown at the top of every sub-page; clicking it returns to the TV panel.
+function tvCrumb(t) {
+  var dec = decodeModel(t.model), v = (seen[t.id] && seen[t.id].tizen) || t.tizen || "";
+  return '<button class="crumb" id="toTV"><svg viewBox="0 0 24 18" class="mini"><rect x="2" y="2" width="20" height="12" rx="2"/><path d="M8 16h8"/></svg><span><b>' + esc(t.name || t.model || t.ip) + "</b><em>" + esc(dec.tier || "Samsung TV") + (v ? " · Tizen " + esc(v) : "") + "</em></span></button>";
+}
+function tabnav(tabs, active) { return '<div class="tabs">' + tabs.map(function (x) { return '<button data-tab="' + x[0] + '" class="' + (x[0] === active ? "now" : "") + '">' + esc(x[1]) + "</button>"; }).join("") + "</div>"; }
+var launchBtn = '<div class="row" style="margin-top:12px"><button id="launchnow" class="main">Open on the TV</button><span id="launchrun" style="margin-left:12px"></span></div>';
+function homeTab(t, ver, early, v) {
+  if (early) return '<div class="message">On Tizen 5.5 the physical Home button is routed by a protected, root-only system database. It cannot be truly reassigned without rooting the TV, and the old command tricks are blocked on current firmware.</div>' +
+    "<h2>Without root: the watcher</h2><p>The reliable non-root way is to reopen Clean Home whenever the TV returns to Samsung Home. The button below does it now; a remote shortcut or SmartThings routine can trigger it too. Samsung Home may flash first — it is a bounce, not a true remap. Nothing on the TV is changed, so there is nothing to revert.</p>" + launchBtn +
+    '<p style="margin-top:14px;font-size:14px;opacity:.7">For a real remap and a clean boot-into-app, see the <b>Root</b> tab.</p>';
+  return "<p>On Tizen " + esc(v) + " the Home-button target is set through an existing compatible Vetro service. Use the controls below; the undo restores the previous Home behaviour.</p>" +
+    '<div id="panel" role="status">Checking TV capabilities…</div><h2>Open Clean Home now</h2>' + launchBtn;
+}
+function rootTab(t, ver, early, v) {
+  return "<h2>Root with Vetro</h2><p>" + link("https://github.com/andrearicci93/vetro", "Vetro") + " lets Clean Home control the Home button and the startup app through system settings. It needs root and runs on roughly Tizen 6–9. It is <b>not</b> available on Tizen 5.5.</p>" +
+    "<p>On 2020 Tizen 5.5 sets, root is possible with " + link("https://github.com/sebastianspicker/tiz0wn", "tiz0wn") + " — a reversible exploit through the Remote-PC shared-folder password that keeps a byte-exact backup. Make the backup first; the steps are specific to your model and firmware.</p>" +
+    "<div class=\"message\">Rooting can brick the TV and may void the warranty. The risk is real and model-specific. tiz0wn is reversible and keeps a backup, but there are no guarantees.</div>" +
+    '<label class="check" style="margin-top:12px"><input type="checkbox" id="rootAgree"><span>I understand the risk of bricking my device and proceed at my own risk.</span></label>' +
+    '<div class="row" style="margin-top:12px"><button id="vetroInstall" class="main" disabled>Install the Vetro app with my certificate</button></div>' +
+    '<p style="margin-top:10px;font-size:14px;opacity:.7">This opens the app installer for Vetro’s .wgt, signed for this TV. After root: enable the launcher, then set Clean Home as the Home button on the Home-button tab.</p>';
+}
+function startupTab(t, ver, early, v) {
+  return "<h2>Launch on power-on</h2><p>Without root, Samsung’s own settings get you close: open Settings → General" + (ver >= 6.5 ? " &amp; Privacy" : "") + " and try <b>Autorun Last App</b>, and Start Screen Options where present. These influence what loads but do not pin one specific app as the guaranteed boot app without root.</p>" +
+    (early
+      ? "<p>On Tizen 5.5 a true boot app needs root. The closest without root is the watcher plus Autorun Last App: on power-on the TV relaunches Clean Home. Expect a brief Samsung Home flash.</p>" + launchBtn
+      : "<p>On Tizen " + esc(v) + " with root and Vetro you can set the startup app so Clean Home launches directly on power-on — a true boot app, no flash. Set it from the TV controls after rooting.</p>");
 }
 async function showPanel(t,cleanup){
  const box=$("#panel");if(!box)return;
@@ -314,63 +438,90 @@ async function showPanel(t,cleanup){
   for(let item of info.items||[])action(item.label,"Deletes the app and its local data. Reinstallation may be unavailable. "+(item.packages||[]).map(p=>p.packageId).join(", "),"remove","Uninstall",item.id)
  }
 }
-async function guide(t,cleanup){
- overview="guide";note=null;page.scrollTop=0;
- page.innerHTML=guideHTML(t,seen[t.id],cleanup)+'<div class="row end"><button id="all">Your TVs</button><button id="look">Refresh</button></div>';
- $("#all").onclick=home;$("#look").onclick=()=>guide(t,cleanup);
- wireHome(t);
- if(parseFloat(seen[t.id]?.tizen||t.tizen)>=6)await showPanel(t,cleanup);
+async function guide(t, tab) {
+  overview = "guide"; selectedTV = t.id; note = null; clearTimeout(timer); page.scrollTop = 0;
+  document.getElementById("steps").innerHTML = ""; document.querySelector("section footer").hidden = true;
+  tab = tab || "home";
+  var v = (seen[t.id] && seen[t.id].tizen) || t.tizen || "", ver = parseFloat(v) || 0, early = ver > 0 && ver < 6, addr = t.port ? t.ip + ":" + t.port : t.ip;
+  var body = tab === "root" ? rootTab(t, ver, early, v) : tab === "startup" ? startupTab(t, ver, early, v) : homeTab(t, ver, early, v);
+  page.innerHTML = tvCrumb(t) + "<h1>Home &amp; startup</h1>" + tabnav([["home", "Home button"], ["root", "Root"], ["startup", "Startup"]], tab) + '<div class="sub">' + body + "</div>" + noteBox();
+  $("#toTV").onclick = function () { tvInfo(t); };
+  page.querySelectorAll("[data-tab]").forEach(function (b) { b.onclick = function () { guide(t, b.dataset.tab); }; });
+  wireLaunch(t, addr);
+  if (tab === "home" && !early) await showPanel(t, false);
+  if (tab === "root") {
+    var ag = $("#rootAgree"), iv = $("#vetroInstall");
+    if (ag) ag.onchange = function () { iv.disabled = !this.checked; };
+    if (iv) iv.onclick = function () { apps(); };
+  }
+  page.focus(); paintSide();
 }
-// Wires the non-root actions on the Home & startup page (launch now; the watcher idea).
-function wireHome(t){
- var addr=t.port?t.ip+":"+t.port:t.ip;
- var lb=$("#launchnow"); if(lb)lb.onclick=async function(){
-  lb.disabled=true;var r=$("#launchrun");r.textContent="Opening…";
-  try{var m=await api("launch",{ip:addr});r.innerHTML='<span class="state-ok">'+esc(m)+'</span>';}
-  catch(e){r.innerHTML='<span class="state-old">'+esc(e.message)+'</span>';}
-  lb.disabled=false;
- };
+function wireLaunch(t, addr) {
+  var lb = $("#launchnow"); if (!lb) return;
+  lb.onclick = async function () {
+    lb.disabled = true; var r = $("#launchrun"); r.textContent = "Opening…";
+    try { var m = await api("launch", { ip: addr }); r.innerHTML = '<span class="state-ok">' + esc(m) + "</span>"; }
+    catch (e) { r.innerHTML = '<span class="state-old">' + esc(e.message) + "</span>"; }
+    lb.disabled = false;
+  };
 }
 // ---- Debloat: remove preinstalled apps over SDB, no root and no Vetro.
-async function debloatPage(t){
- overview="debloat";note=null;page.scrollTop=0;
- var addr=t.port?t.ip+":"+t.port:t.ip, removed=t.removed||[];
- var v=seen[t.id]?.tizen||t.tizen||"";
- page.innerHTML='<small class="eyebrow">'+esc(t.name||t.model||t.ip)+(v?'　/　Tizen '+esc(v):'')+'</small><h1>Debloat</h1><p>Loading the app list from the TV…</p>'+
-  '<div class="row end"><button id="all">Your TVs</button></div>';
- $("#all").onclick=home;
- var list;
- try{list=await api("applist",{ip:addr});}
- catch(e){page.querySelector("p").innerHTML='<div class="message">'+esc(e.message)+'</div>';return;}
- var safe=(list||[]).filter(function(a){return a.safe;}),locked=(list||[]).filter(function(a){return !a.safe;});
- var rows=safe.length?safe.map(function(a){
-  return '<label class="pick" style="cursor:pointer"><input type="checkbox" class="rm" value="'+esc(a.id)+'"><div><b>'+esc(a.name)+"</b><span>"+esc(a.id)+"</span></div></label>";
- }).join(""):'<p style="opacity:.7">No removable store apps were found on this TV.</p>';
- page.innerHTML='<small class="eyebrow">'+esc(t.name||t.model||t.ip)+(v?'　/　Tizen '+esc(v):'')+'</small><h1>Debloat</h1>'+
-  '<div class="message">Only apps you installed or that came from the Samsung store are listed. System apps are hidden and never touched — removing those can stop the TV starting. This works without root or Vetro. Removals stay after a reboot; store apps can be reinstalled from the Samsung Apps store, and a factory reset brings every preinstalled app back.</div>'+
-  (removed.length?'<p style="margin-top:14px;font-size:14px">Already removed from this TV: '+esc(removed.join(", "))+"</p>":"")+
-  '<h2>Remove apps</h2><div class="list">'+rows+"</div>"+
-  (safe.length?'<div class="row" style="margin-top:14px"><button id="rmgo" class="main">Remove selected</button><span id="rmcount" style="opacity:.7"></span></div>':"")+
-  '<div id="rmrun"></div>'+
-  '<h2>Privacy on the TV</h2><p>These are manual steps on the TV, because they are not reachable over SDB. Open Settings → General'+(parseFloat(v)>=6.5?' &amp; Privacy':'')+' → Terms &amp; Privacy and withdraw consent for Viewing Information Services (ACR) and Interest-Based Advertising. Menu names vary by region.</p>'+
-  '<p style="margin-top:18px;font-size:13px;opacity:.6">'+esc(String(locked.length))+' system apps are protected and not shown.</p>'+
-  '<div class="row end" style="margin-top:20px"><button id="all">Your TVs</button></div>';
- $("#all").onclick=home;
- function picked(){return [].slice.call(page.querySelectorAll(".rm:checked")).map(function(c){return c.value;});}
- function count(){var n=picked().length;var c=$("#rmcount");if(c)c.textContent=n?n+" selected":"";}
- page.querySelectorAll(".rm").forEach(function(c){c.onchange=count;});
- var go=$("#rmgo");if(go)go.onclick=async function(){
-  var apps=picked();if(!apps.length)return;
-  go.disabled=true;var run=$("#rmrun");run.innerHTML='<div class="bar" style="margin-top:14px"><i></i></div><p></p>';
-  try{
-   await api("debloat",{ip:addr,apps:apps});
-   var job=await follow(function(j){var i=run.querySelector("i"),p=run.querySelector("p");if(i)i.style.width=j.percent+"%";if(p)p.textContent=j.text;});
-   var pre=job.log?'<pre style="white-space:pre-wrap;font-size:12px;opacity:.7;margin-top:8px">'+esc(job.log)+'</pre>':"";
-   run.innerHTML=(job.error?'<div class="message">'+esc(job.error)+'</div>':'<div class="message good">Done. Removed '+apps.length+' app'+(apps.length>1?"s":"")+'. Check the TV’s app list to confirm.</div>')+pre;
-   await reload().catch(function(){});
-  }catch(e){run.innerHTML='<div class="message">'+esc(e.message)+'</div>';}
-  go.disabled=false;
- };
+async function debloatPage(t, tab) {
+  overview = "debloat"; selectedTV = t.id; note = null; clearTimeout(timer); page.scrollTop = 0;
+  document.getElementById("steps").innerHTML = ""; document.querySelector("section footer").hidden = true;
+  tab = tab || "remove";
+  var addr = t.port ? t.ip + ":" + t.port : t.ip, v = (seen[t.id] && seen[t.id].tizen) || t.tizen || "";
+  function shell(body) {
+    page.innerHTML = tvCrumb(t) + "<h1>Debloat</h1>" + tabnav([["remove", "Remove apps"], ["privacy", "Privacy"], ["tips", "Tips"]], tab) + '<div class="sub">' + body + "</div>" + noteBox();
+    $("#toTV").onclick = function () { tvInfo(t); };
+    page.querySelectorAll("[data-tab]").forEach(function (b) { b.onclick = function () { debloatPage(t, b.dataset.tab); }; });
+    paintSide();
+  }
+  if (tab === "privacy") { shell(privacyTab(v)); return; }
+  if (tab === "tips") { shell(tipsTab()); return; }
+  shell("<p>Loading the app list from the TV…</p>");
+  var list;
+  try { list = await api("applist", { ip: addr }); }
+  catch (e) { var p = page.querySelector(".sub"); if (p) p.innerHTML = '<div class="message">' + esc(e.message) + "</div>"; return; }
+  if (overview !== "debloat" || selectedTV !== t.id) return;
+  var removed = t.removed || [];
+  var safe = (list || []).filter(function (a) { return a.safe; }), locked = (list || []).filter(function (a) { return !a.safe; });
+  var rows = safe.length ? safe.map(function (a) {
+    return '<label class="pick" style="cursor:pointer"><input type="checkbox" class="rm" value="' + esc(a.id) + '"><div><b>' + esc(a.name) + "</b><span>" + esc(a.id) + "</span></div></label>";
+  }).join("") : '<p style="opacity:.7">No removable store apps were found on this TV.</p>';
+  shell('<div class="message">Only apps you installed or that came from the Samsung store are listed. System apps are hidden and never touched — removing those can stop the TV starting. No root or Vetro needed. Removals stay after a reboot; store apps can be reinstalled from the Samsung Apps store, and a factory reset brings every preinstalled app back.</div>' +
+    (removed.length ? '<p style="margin-top:14px;font-size:14px">Already removed from this TV: ' + esc(removed.join(", ")) + "</p>" : "") +
+    '<div class="list" style="margin-top:14px">' + rows + "</div>" +
+    (safe.length ? '<div class="row" style="margin-top:14px"><button id="rmgo" class="main">Remove selected</button><span id="rmcount" style="opacity:.7"></span></div>' : "") +
+    '<div id="rmrun"></div>' +
+    '<p style="margin-top:18px;font-size:13px;opacity:.6">' + esc(String(locked.length)) + " system apps are protected and not shown.</p>");
+  function picked() { return [].slice.call(page.querySelectorAll(".rm:checked")).map(function (c) { return c.value; }); }
+  function count() { var n = picked().length, c = $("#rmcount"); if (c) c.textContent = n ? n + " selected" : ""; }
+  page.querySelectorAll(".rm").forEach(function (c) { c.onchange = count; });
+  var go = $("#rmgo"); if (go) go.onclick = async function () {
+    var sel = picked(); if (!sel.length) return;
+    go.disabled = true; var run = $("#rmrun"); run.innerHTML = '<div class="bar" style="margin-top:14px"><i></i></div><p></p>';
+    try {
+      await api("debloat", { ip: addr, apps: sel });
+      var job = await follow(function (j) { var i = run.querySelector("i"), p = run.querySelector("p"); if (i) i.style.width = j.percent + "%"; if (p) p.textContent = j.text; });
+      var pre = job.log ? '<pre style="white-space:pre-wrap;font-size:12px;opacity:.7;margin-top:8px">' + esc(job.log) + "</pre>" : "";
+      run.innerHTML = (job.error ? '<div class="message">' + esc(job.error) + "</div>" : '<div class="message good">Done. Removed ' + sel.length + " app" + (sel.length > 1 ? "s" : "") + ". Check the TV’s app list to confirm.</div>") + pre;
+      await reload().catch(function () {});
+    } catch (e) { run.innerHTML = '<div class="message">' + esc(e.message) + "</div>"; }
+    go.disabled = false;
+  };
+}
+function privacyTab(v) {
+  return "<p>These are manual steps on the TV — they cannot be changed over SDB. Menu names vary by region and year.</p>" +
+    '<ol class="guide"><li><b>Open Settings → General' + (parseFloat(v) >= 6.5 ? " &amp; Privacy" : "") + " → Terms &amp; Privacy.</b></li>" +
+    "<li><b>Turn off Viewing Information Services</b><p>This is ACR (automatic content recognition) — it fingerprints what is on screen, including HDMI inputs, to build an ad and viewing profile.</p></li>" +
+    "<li><b>Turn off Interest-Based Advertising.</b></li>" +
+    "<li><b>Where present, turn off Smart Hub personalization.</b></li></ol>";
+}
+function tipsTab() {
+  return "<h2>How removal works</h2><p>Apps are uninstalled over SDB with no root. Only store apps (short package IDs) are listed and safe; platform apps (org.tizen.*, com.samsung.*) are hidden and never touched, because removing one can break the TV launcher. Removals persist across reboots; store apps reinstall from the Samsung Apps store; a factory reset restores everything.</p>" +
+    "<h2>Stop the tracking</h2><p>Turn off Viewing Information Services (ACR) and Interest-Based Advertising on the Privacy tab. ACR is essentially always-on viewing surveillance most owners never knowingly enabled.</p>" +
+    "<h2>With root you can go further</h2><p>Root lets you disable system and bloat services that cannot be uninstalled, and block telemetry hosts at the network level so the TV cannot phone home. It is powerful but risky — see the Root tab under Home &amp; startup.</p>";
 }
 
 // ---- any other .wgt app
