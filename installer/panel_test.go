@@ -59,7 +59,7 @@ func TestTVControls(t *testing.T) {
 	})
 	s := httptest.NewServer(mux)
 	defer s.Close()
-	d := dashboardClient(s.URL + "/")
+	d := dashboardClient{base: s.URL + "/"}
 	for _, action := range []string{"home", "restore", "boot", "unboot", "tracking-off", "tracking-on", "plus-off", "plus-on"} {
 		if _, err := d.change(action, ""); err != nil {
 			t.Fatal(action, err)

@@ -138,3 +138,22 @@ details{margin-top:18px}summary{cursor:pointer;font-weight:500}
 .tile .ti{width:26px;height:26px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;opacity:.92}
 .tile b{font-weight:500;display:block;font-size:15.5px}
 .tile em{font-style:normal;font-weight:300;font-size:13px;opacity:.72}
+
+/* TV panel: big image with info rows beside it (replaces .tvhero/.facts) */
+.tvtop{display:flex;align-items:center;gap:30px;margin-bottom:10px;flex-wrap:wrap}
+.tvbig{flex:none;position:relative;display:grid;place-items:center;width:240px;height:180px}
+.tvbig::before{content:"";position:absolute;inset:-18% -10%;background:radial-gradient(closest-side,var(--accent),transparent 70%);opacity:.18;filter:blur(14px)}
+.tvbig .tvart{width:240px;height:180px;position:relative;color:var(--accent)}
+.tvmeta{flex:1;min-width:240px}
+.tvmeta h1{margin:8px 0 3px}
+.tvmeta .sub{color:var(--soft);font-weight:300;font-size:15px;margin-bottom:14px}
+.rows{display:flex;flex-direction:column;margin:0}
+.rows>div{display:flex;justify-content:space-between;gap:16px;padding:9px 2px;border-bottom:1px solid var(--line)}
+.rows>div:last-child{border-bottom:0}
+.rows dt{color:var(--soft);font-weight:300;font-size:14px}
+.rows dd{margin:0;font-weight:500;font-size:14.5px;text-align:right}
+.editor{margin-top:18px}
+.editor h3{margin:0 0 12px}
+.editor h4{margin:16px 0 0;font-weight:500;font-size:14px;color:var(--soft)}
+.tvrow.add{margin-top:6px;opacity:.8}
+.tvrow.add .mini{stroke-width:2}

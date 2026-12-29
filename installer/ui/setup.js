@@ -236,11 +236,14 @@ function allSources() { return data.sources.concat(pick.newsCustom || []); }
 var overview = false, news = null, seen = {}, looking = false;
 function older(a, b) { var x = a.split(".").map(Number), y = b.split(".").map(Number); for (var i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); return false; }
 function home() {
-  overview = "list"; selectedTV = null; note = null; clearTimeout(timer);
+  note = null; clearTimeout(timer);
   document.getElementById("steps").innerHTML = ""; document.getElementById("tvs").hidden = true; document.getElementById("apps").hidden = !data.tvs.length;
   document.querySelector("section footer").hidden = true;
-  paintSide(); paintHome(); page.scrollTop = 0; page.focus();
+  if (data.tvs.length) { tvInfo((selectedTV && data.tvs.find(function (x) { return x.id === selectedTV; })) || data.tvs[0]); return; }
+  overview = "list"; selectedTV = null;
+  paintSide(); paintWelcome(); page.scrollTop = 0; page.focus();
 }
+function addTV() { tv = null; scan = null; data.installed = ""; pick.ip = ""; leaveHome(1); }
 function paintWelcome() {
   page.innerHTML = '<div class="welcome">' + TV_SVG + "<h1>Welcome to Clean Home</h1><p>A clean, fast home screen for Samsung Tizen TVs. Set it up on your TV in a few steps — you choose the name, icon, place and what it shows. Afterwards you can remap the Home button, debloat the TV and more, all from here.</p>" +
     '<div class="row" style="margin-top:24px;justify-content:center"><button id="start" class="main">Set up my TV</button></div></div>';
@@ -320,9 +323,9 @@ async function tvInfo(t) {
   var online = s.on !== false, rooted = rootedTV(s);
   var ic = { up: '<path d="M12 3v11m0 0 4-4m-4 4-4-4M5 20h14"/>', home: '<path d="M4 11 12 4l8 7M6 10v9h5v-6h2v6h5v-9"/>', trash: '<path d="M5 7h14M10 7V5h4v2m-1 0v11H9V7"/>', edit: '<path d="M5 19h4L19 9l-4-4L5 15v4z"/>', ex: '<path d="M4 8h16M4 16h16"/><circle cx="9" cy="8" r="2.2"/><circle cx="15" cy="16" r="2.2"/>' };
   function tile(go, icon, title, sub, main) { return '<button class="tile' + (main ? " main" : "") + '" data-go="' + go + '"><svg viewBox="0 0 24 24" class="ti">' + icon + "</svg><span><b>" + esc(title) + "</b><em>" + esc(sub) + "</em></span></button>"; }
-  var facts = [["Model", t.model || "—"], ["Screen", dec.size ? dec.size + '"' : "—"], ["Year", dec.year || "—"], ["Tizen", v || "—"], ["Root", rooted ? "Rooted" : "Not rooted"], ["App", t.version || "Not installed"], ["IP address", t.ip || "—"], ["Status", online ? (s.port ? "Connected" : "Online") : "Offline"]];
-  page.innerHTML = '<div class="tvpanel"><div class="tvhero"><div class="tvglow">' + TV_SVG + '</div><div class="tvtitle"><span class="badge ' + (online ? "ok" : "bad") + '">' + (online ? "Online" : "Offline") + "</span><h1>" + esc(t.name || t.model || t.ip) + '</h1><p class="sub">' + esc(dec.tier || "Samsung TV") + (v ? " · Tizen " + esc(v) : "") + "</p></div></div>" +
-    '<div class="facts">' + facts.map(function (f) { return '<div><span>' + esc(f[0]) + '</span><b>' + esc(String(f[1])) + "</b></div>"; }).join("") + "</div>" +
+  var rows = [["Model", t.model || "—"], ["Screen", dec.size ? dec.size + '"' : "—"], ["Year", dec.year || "—"], ["Tizen", v || "—"], ["Root", rooted ? "Rooted" : "Not rooted"], ["App", t.version || "Not installed"], ["IP address", t.ip || "—"], ["Status", online ? (s.port ? "Connected" : "Online") : "Offline"]];
+  page.innerHTML = '<div class="tvpanel"><div class="tvtop"><div class="tvbig">' + TV_SVG + '</div><div class="tvmeta"><span class="badge ' + (online ? "ok" : "bad") + '">' + (online ? "Online" : "Offline") + "</span><h1>" + esc(t.name || t.model || t.ip) + '</h1><p class="sub">' + esc(dec.tier || "Samsung TV") + (v ? " · Tizen " + esc(v) : "") + '</p><dl class="rows">' +
+    rows.map(function (r) { return "<div><dt>" + esc(r[0]) + "</dt><dd>" + esc(String(r[1])) + "</dd></div>"; }).join("") + "</dl></div></div>" +
     (!online ? '<div class="message" style="margin-top:16px">The TV is off or has a new address. It is found again when it is on.</div>' : "") +
     (t.version && due ? '<div class="message good" style="margin-top:16px">A newer app (' + esc(data.appVersion) + ") is ready to install.</div>" : "") +
     '<div class="run" style="margin-top:14px"></div>' +
@@ -332,24 +335,16 @@ async function tvInfo(t) {
     tile("debloat", ic.trash, "Debloat", "Remove apps, stop tracking") + "</div>" +
     '<h2>Customize</h2><div class="tiles small">' +
     tile("edit", ic.edit, "Name & icon", "Rename, change the icon") +
-    tile("extras", ic.ex, "Extras", "SmartThings, Spotify") + "</div>" + noteBox() + "</div>";
+    tile("extras", ic.ex, "Extras", "SmartThings, Spotify") + '</div><div id="editor"></div>' + noteBox() + "</div>";
   page.focus();
   var addr = t.port ? t.ip + ":" + t.port : t.ip;
-  function openWizard(stepIdx) {
-    pick = JSON.parse(JSON.stringify(t.pick)); pick.accepted = true; pick.newsIds = pick.newsIds || []; pick.newsCustom = pick.newsCustom || [];
-    tv = null; data.installed = "";
-    return saveNow().catch(function () {}).then(function () {
-      return api("connect", { ip: addr }).then(function (c) { tv = c; leaveHome(stepIdx); }, function (e) { leaveHome(1); tell(e.message); });
-    });
-  }
   page.querySelectorAll("[data-go]").forEach(function (b) {
     b.onclick = async function () {
       var k = b.dataset.go;
       if (k === "guide") return guide(t);
       if (k === "debloat") return debloatPage(t);
-      if (k === "edit") return openWizard(2);
-      if (k === "extras") return openWizard(findStep("Extras"));
-      // update, reinstall or first install — run it here against this panel's progress bar
+      if (k === "edit") return editName(t, $("#editor"));
+      if (k === "extras") return editExtras(t, $("#editor"));
       page.querySelectorAll("button").forEach(function (x) { x.disabled = true; });
       var run = page.querySelector(".run"); tell(""); run.innerHTML = '<div class="bar"><i></i></div><p></p>';
       try {
@@ -364,6 +359,59 @@ async function tvInfo(t) {
   paintSide();
 }
 function findStep(name) { for (var i = 0; i < steps.length; i++) if (steps[i].name === name) return i; return 0; }
+// Reinstall the app on the TV with the edited `pick`, so in-page changes take effect without the wizard.
+async function applyConfig(t, run) {
+  var addr = t.port ? t.ip + ":" + t.port : t.ip;
+  run.innerHTML = '<div class="bar"><i></i></div><p></p>';
+  try {
+    pick.accepted = true; data.installed = "";
+    await saveNow();
+    tv = await api("connect", { ip: addr });
+    await api("install", {});
+    var job = await follow(function (j) { run.querySelector("i").style.width = j.percent + "%"; run.querySelector("p").textContent = j.text; });
+    if (job.error) throw Error(job.error);
+    await reload(); note = { text: "Applied to the TV.", good: true };
+    return true;
+  } catch (e) { run.innerHTML = '<div class="message">' + esc(e.message) + "</div>"; return false; }
+}
+// Inline Name & icon editor on the TV page. Apply reinstalls with the new name/icon.
+function editName(t, host) {
+  pick = JSON.parse(JSON.stringify(t.pick)); pick.newsIds = pick.newsIds || []; pick.newsCustom = pick.newsCustom || [];
+  function render() {
+    host.innerHTML = '<div class="card editor"><h3>Name &amp; icon</h3>' +
+      '<label class="field">App name<input id="enm" maxlength="30" value="' + esc(pick.name) + '"></label>' +
+      '<h4>Icon</h4><div class="icons">' + (data.icons || []).map(function (n) { return '<button data-ic="' + n + '" class="' + (pick.icon === n ? "on" : "") + '"><img src="icons/' + n + '.png" alt=""></button>'; }).join("") +
+      '<button data-ic="own" class="' + (pick.icon === "own" ? "on" : "") + '">' + (pick.iconData ? '<img src="' + pick.iconData + '" alt="">' : "Own") + '</button></div><input type="file" id="efile" accept="image/*" hidden>' +
+      '<div class="row" style="margin-top:16px"><button id="eapply" class="main">Apply &amp; reinstall</button><button id="ecancel" class="plain">Cancel</button></div><div id="erun" style="margin-top:10px"></div></div>';
+    $("#enm").oninput = function () { pick.name = this.value; };
+    host.querySelector(".icons").onclick = function (e) { var b = e.target.closest("[data-ic]"); if (!b) return; if (b.dataset.ic === "own") { $("#efile").click(); return; } pick.icon = b.dataset.ic; render(); };
+    $("#efile").onchange = function () { var f = this.files[0]; if (!f) return; var img = new Image(); img.onload = function () { var c = document.createElement("canvas"); c.width = c.height = 256; var x = c.getContext("2d"), m = Math.min(img.width, img.height); x.drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, 0, 0, 256, 256); pick.iconData = c.toDataURL("image/png"); pick.icon = "own"; render(); }; img.src = URL.createObjectURL(f); };
+    $("#ecancel").onclick = function () { host.innerHTML = ""; };
+    $("#eapply").onclick = async function () { if (!pick.name.trim()) { $("#enm").focus(); return; } host.querySelectorAll("button,input").forEach(function (b) { b.disabled = true; }); if (await applyConfig(t, $("#erun"))) tvInfo(data.tvs.find(function (x) { return x.id === t.id; }) || t); };
+  }
+  render(); host.scrollIntoView({ block: "nearest" });
+}
+// Inline Extras editor: SmartThings token and Spotify, applied by reinstalling.
+function editExtras(t, host) {
+  pick = JSON.parse(JSON.stringify(t.pick)); pick.newsIds = pick.newsIds || []; pick.newsCustom = pick.newsCustom || [];
+  host.innerHTML = '<div class="card editor"><h3>Extras</h3>' +
+    '<label class="field">SmartThings token<input id="estk" placeholder="Personal Access Token" value="' + esc(pick.smartToken || "") + '"></label>' +
+    '<p style="font-size:13px;opacity:.7;margin-top:6px">Create one at <a href="https://account.smartthings.com/tokens" data-link>account.smartthings.com/tokens</a> (tick Devices, Scenes, Locations). Controls devices from the home screen, no computer needed.</p>' +
+    '<label class="field" style="margin-top:14px">Spotify Client ID<input id="espi" placeholder="32 characters" value="' + esc(pick.spotifyId || "") + '"></label>' +
+    '<div class="row" style="margin-top:8px"><button id="xspot">' + (data.spotify ? "Reconnect Spotify" : "Connect Spotify") + "</button>" + (data.spotify ? '<span class="state-ok" style="margin-left:10px">Connected</span>' : "") + "</div>" +
+    '<div class="row" style="margin-top:16px"><button id="xapply" class="main">Apply &amp; reinstall</button><button id="xcancel" class="plain">Cancel</button></div><div id="xrun" style="margin-top:10px"></div></div>';
+  $("#estk").oninput = function () { pick.smartToken = this.value.trim(); };
+  $("#espi").oninput = function () { pick.spotifyId = this.value.trim(); };
+  $("#xcancel").onclick = function () { host.innerHTML = ""; };
+  $("#xspot").onclick = async function () {
+    if (!pick.spotifyId) { $("#espi").focus(); return; }
+    this.disabled = true; var run = $("#xrun"); run.textContent = "Waiting for Spotify sign-in…";
+    try { await saveNow(); await api("spotify", { client: pick.spotifyId }); var job = await follow(function () {}); if (job.error) throw Error(job.error); data.spotify = true; run.innerHTML = '<span class="state-ok">Spotify connected.</span>'; }
+    catch (e) { run.innerHTML = '<span class="state-old">' + esc(e.message) + "</span>"; this.disabled = false; }
+  };
+  $("#xapply").onclick = async function () { host.querySelectorAll("button,input").forEach(function (b) { b.disabled = true; }); if (await applyConfig(t, $("#xrun"))) tvInfo(data.tvs.find(function (x) { return x.id === t.id; }) || t); };
+  host.scrollIntoView({ block: "nearest" });
+}
 
 // The sidebar list of TVs. Selecting one opens its panel; it is shown in list, tv and page modes.
 function paintSide() {
@@ -373,8 +421,9 @@ function paintSide() {
   box.innerHTML = data.tvs.map(function (t) {
     var dec = decodeModel(t.model);
     return '<button class="tvrow' + (selectedTV === t.id && overview !== "list" ? " now" : "") + '" data-tv="' + t.id + '"><svg viewBox="0 0 24 18" class="mini"><rect x="2" y="2" width="20" height="12" rx="2"/><path d="M8 16h8"/></svg><span><b>' + esc(t.name || t.model) + "</b><em>" + esc(dec.size ? dec.size + '" · ' : "") + (t.version ? "installed" : "not installed") + "</em></span></button>";
-  }).join("");
+  }).join("") + '<button class="tvrow add" id="addtv"><svg viewBox="0 0 24 18" class="mini"><path d="M12 4v10M7 9h10"/></svg><span><b>Set up another TV</b><em>Find and install</em></span></button>';
   box.querySelectorAll("[data-tv]").forEach(function (b) { b.onclick = function () { tvInfo(b.dataset.tv); }; });
+  var at = document.getElementById("addtv"); if (at) at.onclick = addTV;
 }
 // The TV crumb shown at the top of every sub-page; clicking it returns to the TV panel.
 function tvCrumb(t) {
@@ -408,7 +457,7 @@ function startupTab(t, ver, early, v) {
 }
 async function showPanel(t,cleanup){
  const box=$("#panel");if(!box)return;
- if(!t){box.textContent="Open Your TVs after installing to manage this TV.";return}
+ if(!t){box.textContent="Install Clean Home first to manage this TV.";return}
  if(parseFloat(seen[t.id]?.tizen||t.tizen)<6)return;
  let info;
  try{info=await api("panel",{id:t.id})}catch(e){if(e.message==="PAIR"){showPairing(t,box,cleanup);return}box.textContent=e.message;return}
