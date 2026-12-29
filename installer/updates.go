@@ -17,15 +17,16 @@ import (
 
 // installed is one TV with the app on it. Pick holds the choices that were made for this TV.
 type installed struct {
-	Tizen   string  `json:"tizen"`
-	ID      string  `json:"id"`
-	Name    string  `json:"name"`
-	Model   string  `json:"model"`
-	IP      string  `json:"ip"`
-	Port    int     `json:"port"`
-	Version string  `json:"version"` // empty when it was installed before the setup kept this list
-	Date    string  `json:"date"`
-	Pick    choices `json:"pick"`
+	Tizen   string   `json:"tizen"`
+	ID      string   `json:"id"`
+	Name    string   `json:"name"`
+	Model   string   `json:"model"`
+	IP      string   `json:"ip"`
+	Port    int      `json:"port"`
+	Version string   `json:"version"` // empty when it was installed before the setup kept this list
+	Date    string   `json:"date"`
+	Pick    choices  `json:"pick"`
+	Removed []string `json:"removed"` // app ids removed by Debloat, so the user has a record
 }
 
 func tvID(duid string) string { sum := sha256.Sum256([]byte(duid)); return hex.EncodeToString(sum[:6]) }
@@ -190,4 +191,31 @@ func (s *server) forget(id string) {
 	}
 	s.tvs = keep
 	writeJSON("tvs.json", s.tvs)
+}
+
+// recordRemoved notes which apps Debloat removed from the TV at this address, matched by IP, so the
+// user keeps a record. A TV not in the list (no app installed) is skipped.
+func (s *server) recordRemoved(address string, apps []string) {
+	if len(apps) == 0 {
+		return
+	}
+	ip := strings.SplitN(address, ":", 2)[0]
+	s.Lock()
+	defer s.Unlock()
+	for i := range s.tvs {
+		if s.tvs[i].IP != ip {
+			continue
+		}
+		have := map[string]bool{}
+		for _, a := range s.tvs[i].Removed {
+			have[a] = true
+		}
+		for _, a := range apps {
+			if !have[a] {
+				s.tvs[i].Removed = append(s.tvs[i].Removed, a)
+			}
+		}
+		writeJSON("tvs.json", s.tvs)
+		return
+	}
 }

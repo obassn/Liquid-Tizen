@@ -3,7 +3,8 @@
 ## 1.6.0
 
 - Desktop window with custom controls, glass styling, and options to reduce motion and transparency.
-- Home, boot and cleanup options for a verified TV with a compatible Vetro service. Stock models get manual settings guidance.
+- Debloat: lists the removable store apps on a TV and removes the ones you choose, over SDB, without root or Vetro. System apps are protected and never touched. Works on older TVs too, including Tizen 5.5.
+- Home & startup: opens the launcher on the TV with one click (no root), and gives an honest account of what is possible per Tizen version. On Tizen 5.5 the physical Home button cannot be remapped without root; the page explains the non-root watcher approach and the optional, at-your-own-risk root route. On Tizen 6+ it exposes the controls of an existing compatible Vetro service.
 - Check for stable GitHub updates and verify the desktop download before opening it.
 - Native builds for Windows, Linux x64 and arm64, and both Mac architectures.
 

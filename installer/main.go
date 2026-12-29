@@ -208,13 +208,14 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 	s.lastUse = time.Now()
 	s.Unlock()
 	var in struct {
-		IP     string  `json:"ip"`
-		ID     string  `json:"id"`
-		Query  string  `json:"q"`
-		Lang   string  `json:"lang"`
-		Pick   choices `json:"pick"`
-		Feeds  []feed  `json:"feeds"`
-		Client string  `json:"client"`
+		IP     string   `json:"ip"`
+		ID     string   `json:"id"`
+		Query  string   `json:"q"`
+		Lang   string   `json:"lang"`
+		Pick   choices  `json:"pick"`
+		Feeds  []feed   `json:"feeds"`
+		Client string   `json:"client"`
+		Apps   []string `json:"apps"`
 	}
 	if r.Method == "POST" && r.URL.Path != "/api/package" {
 		json.NewDecoder(io.LimitReader(r.Body, 8<<20)).Decode(&in)
@@ -283,6 +284,15 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 			report(35, "Waiting for the TV")
 			return d.change(in.Query, in.Client)
 		})
+	case "applist":
+		out, err = s.appList(in.IP)
+	case "debloat":
+		apps := in.Apps
+		err = s.start("debloat", func(report func(int, string)) (string, error) {
+			return s.debloat(in.IP, apps, report)
+		})
+	case "launch":
+		out, err = s.launchApp(in.IP)
 	case "get-setup":
 		err = s.start("download", downloadSetup)
 	case "updates":
