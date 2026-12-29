@@ -21,6 +21,10 @@ for kind in new old; do (cd installer/bundle/app-$kind && zip -qrX9 ../../../rel
 
 cd installer
 tags=desktop,production
+if [ "$(go env GOOS)" = darwin ]; then
+  export MACOSX_DEPLOYMENT_TARGET=11.0
+  export CGO_LDFLAGS="-framework UniformTypeIdentifiers ${CGO_LDFLAGS:-}"
+fi
 if [ "$(go env GOOS)" = linux ]; then tags="$tags,webkit2_41"; fi
 go vet -tags "$tags" ./...
 go test -tags "$tags" ./...
