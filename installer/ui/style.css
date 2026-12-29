@@ -186,3 +186,29 @@ h2{font-size:19px;margin:28px 0 12px;letter-spacing:-.01em}
 #cancelwiz:hover:not(:disabled){background:var(--fill)}
 .rmone{flex:none;padding:8px 14px;font-size:14px}
 .pick .grow b{font-weight:500;display:block}
+
+/* ---- Polish pass 2: calm callouts, list rows, depth ---- */
+/* Callouts: neutral glass with a type-colored left bar (default = warning/error, info = neutral, good = success) */
+.message{background:#5a243326;border:1px solid var(--line);border-left:3px solid var(--bad);color:var(--ink);box-shadow:inset 0 1px 0 #ffffff14;border-radius:14px}
+.message.info{background:#ffffff0f;border-left-color:var(--accent)}
+.message.good{background:#1d5b471f;border-left-color:var(--good);border-color:var(--line)}
+/* List rows: subtle card with hover */
+.pick{background:var(--fill);border:1px solid transparent;transition:background .15s,border-color .15s}
+.pick:hover{background:#ffffff1c;border-color:var(--line)}
+.pick.on{background:#ffffff2e;border-color:#ffffffa6}
+.pick .grow span{color:var(--soft);font-weight:300;font-size:13px}
+/* Cards & panels: a touch more depth and consistent radius */
+.card{border-radius:18px}
+.tool{background:#ffffff10}
+/* Progress bar: match the accent, slimmer */
+.bar{height:9px;margin:16px 0 8px}
+/* Sidebar steps: calmer idle, clearer active */
+#steps button{transition:background .15s,color .15s}
+#steps button:not(.now):hover{background:var(--fill);color:var(--ink)}
+#steps .now{box-shadow:inset 0 0 0 1px #ffffff2e}
+/* Inputs: subtle focus lift */
+input:focus,select:focus,textarea:focus{border-color:#ffffff66;background:#0f1235aa}
+/* Tighter, consistent section headings in plain pages too */
+h2{color:var(--ink)}
+/* Badge contrast */
+.badge{backdrop-filter:blur(8px)}

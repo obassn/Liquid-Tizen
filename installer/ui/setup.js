@@ -326,7 +326,7 @@ async function tvInfo(t) {
   var rows = [["Model", t.model || "—"], ["Screen", dec.size ? dec.size + '"' : "—"], ["Year", dec.year || "—"], ["Tizen", v || "—"], ["Root", rooted ? "Rooted" : "Not rooted"], ["App", t.version || "Not installed"], ["IP address", t.ip || "—"], ["Status", online ? (s.port ? "Connected" : "Online") : "Offline"]];
   page.innerHTML = '<div class="tvpanel"><div class="tvtop"><div class="tvbig">' + TV_SVG + '</div><div class="tvmeta"><span class="badge ' + (online ? "ok" : "bad") + '">' + (online ? "Online" : "Offline") + "</span><h1>" + esc(t.name || t.model || t.ip) + '</h1><p class="sub">' + esc(dec.tier || "Samsung TV") + (v ? " · Tizen " + esc(v) : "") + '</p><dl class="rows">' +
     rows.map(function (r) { return "<div><dt>" + esc(r[0]) + "</dt><dd>" + esc(String(r[1])) + "</dd></div>"; }).join("") + "</dl></div></div>" +
-    (!online ? '<div class="message" style="margin-top:16px">The TV is off or has a new address. It is found again when it is on.</div>' : "") +
+    (!online ? '<div class="message info" style="margin-top:16px">The TV is off or has a new address. It is found again when it is on.</div>' : "") +
     (t.version && due ? '<div class="message good" style="margin-top:16px">A newer app (' + esc(data.appVersion) + ") is ready to install.</div>" : "") +
     '<div class="run" style="margin-top:14px"></div>' +
     '<div class="tiles" style="margin-top:18px">' +
@@ -434,10 +434,10 @@ function tvCrumb(t) {
 function tabnav(tabs, active) { return '<div class="tabs">' + tabs.map(function (x) { return '<button data-tab="' + x[0] + '" class="' + (x[0] === active ? "now" : "") + '">' + esc(x[1]) + "</button>"; }).join("") + "</div>"; }
 var launchBtn = '<div class="row" style="margin-top:12px"><button id="launchnow" class="main">Open on the TV</button><span id="launchrun" style="margin-left:12px"></span></div>';
 function homeTab(t, ver, early, v, rooted) {
-  if (early) return '<div class="message">On Tizen 5.5 the physical Home button is routed by a protected, root-only system database. It cannot be truly reassigned without rooting the TV, and the old command tricks are blocked on current firmware.</div>' +
+  if (early) return '<div class="message info">On Tizen 5.5 the physical Home button is routed by a protected, root-only system database. It cannot be truly reassigned without rooting the TV, and the old command tricks are blocked on current firmware.</div>' +
     "<h2>Without root: the watcher (script)</h2><p>The reliable non-root way is to reopen Clean Home whenever the TV returns to Samsung Home. The button below runs the whitelisted <code>was_execute</code> relaunch now; a remote shortcut or SmartThings routine can trigger the same script. Samsung Home may flash first — it is a bounce, not a true remap.</p>" + launchBtn +
     '<h3>Revert</h3><p>The watcher changes nothing on the TV, so there is nothing to undo. Just stop triggering it. For a real remap and a clean boot-into-app, set up root on tab 1.</p>';
-  if (!rooted) return '<div class="message">To truly remap the Home button on Tizen ' + esc(v) + " you need root and the Vetro service. Set that up on the <b>Root</b> tab (step 1) first — then come back here.</div>" +
+  if (!rooted) return '<div class="message info">To truly remap the Home button on Tizen ' + esc(v) + " you need root and the Vetro service. Set that up on the <b>Root</b> tab (step 1) first — then come back here.</div>" +
     "<h2>Meanwhile: open Clean Home now (script)</h2><p>This runs the whitelisted relaunch script. It opens the launcher without root; it does not capture the physical Home button.</p>" + launchBtn +
     '<h3>Revert</h3><p>Nothing is changed on the TV by this script, so nothing needs undoing.</p>';
   return "<p>On Tizen " + esc(v) + " the Home-button target is set through the Vetro service. <b>Use Clean Home</b> binds the physical Home button so it opens Clean Home; the TV app itself captures the other remote keys. <b>Restore</b> puts Samsung Home back.</p>" +
@@ -525,7 +525,7 @@ async function showPanel(t,cleanup){
 }
 // In-screen Vetro pairing: the TV shows a six-digit code, the user types it here, once.
 function showPairing(t, box, cleanup) {
-  box.innerHTML = '<div class="message">This TV\'s Vetro dashboard pairs with a computer once before it can be controlled. A six-digit code will appear on the TV screen.</div>' +
+  box.innerHTML = '<div class="message info">This TV\'s Vetro dashboard pairs with a computer once before it can be controlled. A six-digit code will appear on the TV screen.</div>' +
     '<ol class="guide" style="margin-top:10px"><li><b>Press the button below.</b> A code appears on the TV.</li><li><b>Type the six digits here</b> and press Pair.</li></ol>' +
     '<div class="row" style="margin-top:8px"><button id="pairStart" class="main">Show the code on the TV</button><span id="pairNote" style="margin-left:12px"></span></div>' +
     '<div id="pairStep2" hidden style="margin-top:14px"><div class="row"><input id="pairCode" inputmode="numeric" maxlength="6" placeholder="------" style="max-width:150px;letter-spacing:7px;text-align:center;font-size:21px"><button id="pairConfirm" class="main">Pair</button></div></div>';
@@ -610,7 +610,7 @@ async function debloatPage(t, tab) {
     return '<div class="pick"><input type="checkbox" class="rm" value="' + esc(a.id) + '" id="rm' + i + '"><label for="rm' + i + '" class="grow" style="cursor:pointer;display:block;min-width:0"><b>' + esc(a.name) + "</b><span>" + esc(a.id) + '</span></label><button class="rmone" data-id="' + esc(a.id) + '" data-name="' + esc(a.name) + '">Uninstall</button></div>';
   }).join("") : '<p style="opacity:.7">No removable store apps were found on this TV.</p>';
   var tvplus = rooted ? '<div class="card" style="margin:0 0 16px"><div class="tool" style="border:0;background:none;padding:0;margin:0"><div><b>Samsung TV Plus</b><p style="margin:2px 0 0;font-size:14px;opacity:.75">Disable the TV Plus app, its streaming player and its launch at power-on.</p></div><div class="row"><button id="plusoff">Disable</button><button id="pluson" class="plain">Re-enable</button></div></div><div id="plusrun" style="margin-top:8px"></div></div>' : "";
-  shell(tvplus + '<div class="message">Only apps you installed or that came from the Samsung store are listed. System apps are hidden and never touched — removing those can stop the TV starting. No root or Vetro needed. Removals stay after a reboot; store apps can be reinstalled from the Samsung Apps store, and a factory reset brings every preinstalled app back.</div>' +
+  shell(tvplus + '<div class="message info">Only apps you installed or that came from the Samsung store are listed. System apps are hidden and never touched — removing those can stop the TV starting. No root or Vetro needed. Removals stay after a reboot; store apps can be reinstalled from the Samsung Apps store, and a factory reset brings every preinstalled app back.</div>' +
     (removed.length ? '<p style="margin-top:14px;font-size:14px">Already removed from this TV: ' + esc(removed.join(", ")) + "</p>" : "") +
     '<div class="list" style="margin-top:14px">' + rows + "</div>" +
     (safe.length ? '<div class="row" style="margin-top:14px"><button id="rmgo" class="main">Remove selected</button><span id="rmcount" style="opacity:.7"></span></div>' : "") +
