@@ -6,6 +6,7 @@
     return out;
   }
   async function talk(payload,signal){
+    if(CONFIG.smartthings&&CONFIG.smartthings.token)return stDirect(payload);
     var cfg=CONFIG.bridge;
     if(!cfg||!window.crypto||!crypto.subtle)throw Error();
     var key=await crypto.subtle.importKey("raw",bytes(cfg.key),"AES-GCM",false,["encrypt","decrypt"]);

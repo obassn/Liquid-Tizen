@@ -66,6 +66,7 @@ type choices struct {
 	NewsCustom   []feed   `json:"newsCustom"`
 	SpotifyID    string   `json:"spotifyId"`
 	Bridge       bool     `json:"bridge"`
+	SmartToken   string   `json:"smartToken"` // SmartThings Personal Access Token, for direct control with no bridge
 }
 
 type secrets struct {
@@ -681,6 +682,11 @@ func personalise(app map[string][]byte, p choices, k secrets, computer string) (
 	}
 	if p.SpotifyID != "" && k.SpotifyClient == p.SpotifyID && k.SpotifyRefresh != "" {
 		config["spotifyClientId"], config["spotifyRefreshToken"] = k.SpotifyClient, k.SpotifyRefresh
+	}
+	// A SmartThings token controls devices straight from the TV, with no computer bridge. When both
+	// are set the token wins (the app prefers it), so the bridge stays as a fallback.
+	if p.SmartToken != "" {
+		config["smartthings"] = map[string]string{"token": p.SmartToken}
 	}
 	if p.Bridge && k.BridgeKey != "" && computer != "" {
 		config["bridge"] = map[string]string{"url": "http://" + computer + ":18795/home", "key": k.BridgeKey}

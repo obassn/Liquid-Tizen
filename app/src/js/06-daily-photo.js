@@ -105,7 +105,7 @@
     prefs.stamp=CONFIG.stamp;savePrefs();
   }
   if(!Array.isArray(prefs.favoriteIds))prefs.favoriteIds=[];
-  if(!CONFIG.bridge)utils=utils.filter(function(u){return u.key!=="devices";});
+  if(!CONFIG.bridge&&!(CONFIG.smartthings&&CONFIG.smartthings.token))utils=utils.filter(function(u){return u.key!=="devices";});
   if(!Array.isArray(prefs.wallSources))prefs.wallSources=raw(["Favorites"]);
   if(!wpIntervals.includes(prefs.wallMinutes))prefs.wallMinutes=15;
   planWP(false);

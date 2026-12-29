@@ -164,13 +164,18 @@ var steps = [
         "<ol class='guide'><li><b>Create the app</b><p>Open " + link("https://developer.spotify.com/dashboard") + ", choose Create app and tick Web API and Web Playback SDK.</p></li>" +
         "<li><b>Add the redirect address</b><p><code>http://127.0.0.1:8795/callback</code></p></li>" +
         '<li><b>Paste the Client ID</b><div class="row" style="margin-top:6px"><input class="grow" id="client" style="flex:1" placeholder="32 characters" value="' + esc(pick.spotifyId) + '"><button id="spotify">' + (data.spotify ? "Connect again" : "Connect Spotify") + "</button></div>" + (data.spotify ? "<p class='state-ok'>Connected</p>" : "") + "</li></ol>" +
-        "<h2>SmartThings devices</h2><p>Lamps, plugs and other devices on the TV. This needs a small program on a computer that stays on, and " + link("https://nodejs.org", "Node.js") + " 24 or newer. Its pages on the TV are in English.</p>" +
-        '<label class="check"><input type="checkbox" id="bridge"' + (pick.bridge ? " checked" : "") + "><span>Add SmartThings</span></label>" +
+        "<h2>SmartThings devices</h2><p>Control lamps, plugs and other devices from the home screen.</p>" +
+        "<p><b>Easiest, no computer needed:</b> paste a SmartThings Personal Access Token. Create one at " + link("https://account.smartthings.com/tokens", "account.smartthings.com/tokens") + " and tick Devices (list, read, execute), Scenes (read, execute) and Locations (read).</p>" +
+        '<div class="row" style="margin-top:8px"><input class="grow" id="sttoken" style="flex:1" placeholder="Personal Access Token" value="' + esc(pick.smartToken || "") + '"></div>' +
+        (pick.smartToken ? "<p class='state-ok'>Token saved. No computer bridge needed.</p>" : "") +
+        "<p style='margin-top:14px;font-size:14px;opacity:.75'>Or run a computer bridge instead (a small program on a computer that stays on, with " + link("https://nodejs.org", "Node.js") + " 24 or newer):</p>" +
+        '<label class="check"><input type="checkbox" id="bridge"' + (pick.bridge ? " checked" : "") + "><span>Use the computer bridge</span></label>" +
         (pick.bridge && bridgeFolder ? "<p style='margin-top:12px'>Open a terminal in this folder and run the three commands. The second one opens Samsung’s sign-in.</p><pre>cd \"" + esc(bridgeFolder) + "\"\nnpm install\nnpm run login\nnpm start</pre>" : "") + noteBox();
     },
     bind: function () {
       $("#client").oninput = function () { pick.spotifyId = this.value.trim(); save(); };
       $("#spotify").onclick = function () { busy(this, "Waiting for Spotify…", async function () { await saveNow(); await api("spotify", { client: pick.spotifyId }); var job = await follow(function () {}); if (job.error) throw Error(job.error); data.spotify = true; draw(); }); };
+      $("#sttoken").oninput = function () { pick.smartToken = this.value.trim(); save(); };
       $("#bridge").onchange = async function () { pick.bridge = this.checked; save(); try { bridgeFolder = pick.bridge ? (await api("bridge", {})).folder : ""; note = null; draw(); } catch (e) { pick.bridge = false; save(); draw(); tell(e.message); } };
     } },
 
