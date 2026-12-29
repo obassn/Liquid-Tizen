@@ -50,6 +50,16 @@ case "$(go env GOOS)" in
 EOF
         codesign --force --sign - "$bundle"
         ditto -c -k --keepParent "$bundle" "CleanHomeSetup-macOS-$label.zip"
+        # Validate what users will extract, including the executable bit and ad-hoc signature.
+        check=$(mktemp -d)
+        ditto -x -k "CleanHomeSetup-macOS-$label.zip" "$check"
+        binary="$check/$bundle/Contents/MacOS/CleanHome"
+        test -x "$binary"
+        cpu=arm64
+        if [ "$arch" = amd64 ]; then cpu=x86_64; fi
+        test "$(lipo -archs "$binary")" = "$cpu"
+        plutil -lint "$check/$bundle/Contents/Info.plist"
+        codesign --verify --strict --verbose=2 "$check/$bundle"
       )
     done
     ;;
