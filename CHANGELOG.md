@@ -1,5 +1,25 @@
 # Changes
 
+## 1.1.1
+
+- Open SmartThings and Spotify in your browser from the setup wizard or Connections. Follow the steps to create a personal access token or copy a Spotify Client ID and approve access.
+- Continue stays at the right edge of the setup wizard when you accept the risk notice.
+- Each Manage TV option opens a separate screen. Back returns to the selected TV and restores focus to the option you opened.
+- Backgrounds, Name & icon and Connections keep edits separate until you apply them. You can retry if the TV is offline.
+
+- Use the native desktop photo chooser, drag and drop or select multiple images. Setup processes one photo at a time and reuses thumbnails.
+- Choose SmartThings or sign in to a trusted HTTPS Home Assistant hub in Connections. Setup keeps the Home Assistant refresh credential in the system keyring and provisions the private TV app. The TV renews access directly. Direct Samsung personal tokens still expire after 24 hours.
+
+### Clean Home 1.7.2
+
+- Control Center combines volume, brightness and a cancellable sleep countdown above the dock. Picture control depends on the TV. A timer requires a matched SmartThings TV and an active launcher.
+- Return to Home from internal pages on a remapped launch event. Hide the Home news bar under Settings → News.
+- Reduce wallpaper decoding, simultaneous feed requests, repeated weather loads and device redraws. Keep app icons mounted during reordering and save only on confirmation.
+- Confirm smart device commands against current state. Home Assistant supports lights, switches, fan power and scenes.
+
+- The console shortcut opens the selected HDMI port in Samsung’s TV viewer. You can still preview an input from Settings → Console on compatible TVs.
+- Settings → About shows the app version, TV IP address and a manual update check. Clean Home also checks GitHub directly on startup and displays a short update notice on Home. Install available updates with Clean Home Setup on your computer.
+
 ## 1.1.0
 
 Clean Home Setup 1.1.0 includes Clean Home 1.7.0 for Samsung TVs. Download the Setup file for your computer. Setup selects the right TV package.

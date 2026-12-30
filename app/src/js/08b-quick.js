@@ -5,14 +5,17 @@
   if(!Array.isArray(prefs.btHidden))prefs.btHidden=[];
   function quickBox(){return simPanel.querySelector(".quickBody")||simPanel;}
   function openSim(on,which){
+    stopSoundWatch();
     if(!on){
       simOpen=false;quick="";simPanel.hidden=true;simPanel.replaceChildren();stView.detail=stView.look="";quickGlass=null;air.asking=false;
       if(!thingsOpen)watchThings(false);
       return;
     }
     quick=which||"devices";simOpen=true;
-    quickGlass=window.glassPane?glassPane({x:954,y:162,w:870,h:860}):null;
-    simPanel.innerHTML='<div class="quick'+(quickGlass?"":" noPhoto")+'"><div class="quickBody"></div></div>';
+    var compact=quick==="things"||quick==="devices";
+    var frame=compact?{x:784,y:162,w:1040,h:598}:{x:954,y:162,w:870,h:860};
+    quickGlass=window.glassPane?glassPane(frame):null;
+    simPanel.innerHTML='<div class="quick'+(compact?" compact":"")+(quickGlass?"":" noPhoto")+'"><div class="quickBody"></div></div>';
     if(quickGlass)simPanel.firstChild.prepend(quickGlass);
     simPanel.hidden=false;
     if(quick==="music"){paintQuick();musicOpened();}
@@ -21,7 +24,7 @@
       Object.assign(stView,{detail:"",menu:"",moving:"",edit:false,focus:first?"dev:"+first.id:"all"});
       paintQuick();watchThings(true);
     }else{
-      netView.focus="wifi";air.note="";
+      netView.focus="wifi";air.note="";pickSleepTV=false;watchSound();if(sleepEnd)sleepTick();
       readNetwork();readConnection();readBluetooth();readSound();paintQuick();if(CONFIG.smartthings?.token&&Date.now()-stAt>10000)syncThings(false);
     }
   }
@@ -36,7 +39,7 @@
     if(shownArt&&np&&shownArt.getAttribute("src")===np.art)body.querySelector(".mTop figure").replaceWith(picture);
     var view=quick==="music"?musicView:quick==="things"?stView:netView;
     body.classList.add("hScroll");
-    if(sheet)body.scrollTop=top;
+    if(sheet||quick==="devices")body.scrollTop=top;
     setFocus(body,view,view.focus);
   }
 
@@ -45,11 +48,11 @@
     var d=device(stView.detail);
     if(d)return detailView(d)+'<p class="quickHint">← →　Change　　 Back　Favourites</p>';
     var list=favorites(),on=list.filter(isOn).length;
-    return '<div class="quickHead"><h2>SmartThings</h2><small>'+safeText(stMessage||(stBusy&&!devices.length?"Connecting…":list.length?(on?"On · "+on:"All off"):""))+'</small></div>'+
+    return '<div class="quickHead"><h2>'+(CONFIG.smartthings?.provider==="ha"?"Home Assistant":"SmartThings")+'</h2><small>'+safeText(stMessage||(stBusy&&!devices.length?"Connecting…":list.length?(on?"On · "+on:"All off"):""))+'</small></div>'+
       (stScenes.length?'<div class="hScenes">'+stScenes.slice(0,3).map(function(s){return '<button data-f="scene:'+safeText(s.id)+'">'+glyph('M8 5l11 7-11 7Z')+safeText(s.name)+'</button>';}).join("")+'</div>':'')+
       '<div class="hGrid three">'+list.map(function(x){return deviceTile(x);}).join("")+(!devices.length&&stBusy?skeleton("skelDevice",6):"")+'</div>'+
       (devices.length&&!list.length?'<p class="hNone">No favourites yet.</p>':'')+
-      '<div class="quickFoot"><button data-f="all">Open SmartThings</button><button data-f="choose">Choose favourites</button></div>'+
+      '<div class="quickFoot"><button data-f="all">Open '+(CONFIG.smartthings?.provider==="ha"?"Home Assistant":"SmartThings")+'</button><button data-f="choose">Choose favourites</button></div>'+
       '<p class="quickHint">OK　On / off　　 Hold OK　Colour and more</p>';
   }
 
@@ -97,9 +100,39 @@
   function readSound(){
     try{var t=tizen.tvaudiocontrol;sound.level=t.getVolume();sound.muted=t.isMute();}catch(e){sound.level=null;}
   }
+  var soundCheck=0,soundWatching=false,soundTarget=null;
+  function paintSound(){
+    if(quick!=="devices")return;
+    var row=simPanel.querySelector('[data-f="slide:tv"]');
+    if(!row||sound.level==null){paintSim();return;}
+    row.querySelector("i").style.transform="scaleX("+sound.level/100+")";
+    row.querySelector("b").textContent=sound.muted?"Muted":sound.level;
+    simPanel.querySelector('[data-f="tvmute"]').classList.toggle("chosen",sound.muted);
+  }
+  function stopSoundWatch(){
+    clearTimeout(soundCheck);soundTarget=null;
+    if(soundWatching)try{tizen.tvaudiocontrol.unsetVolumeChangeListener();}catch(e){}
+    soundWatching=false;
+  }
+  function watchSound(){
+    try{
+      tizen.tvaudiocontrol.setVolumeChangeListener(function(level){
+        if(quick!=="devices"||soundTarget!=null&&level!==soundTarget)return;
+        sound.level=level;paintSound();
+      });
+      soundWatching=true;
+    }catch(e){}
+  }
   function setSound(level){
-    try{tizen.tvaudiocontrol.setVolume(Math.max(0,Math.min(100,level)));}catch(e){}
-    readSound();paintSim();
+    var value=Math.max(0,Math.min(100,Math.round(level)));
+    if(value===sound.level)return;
+    soundTarget=value;
+    try{tizen.tvaudiocontrol.setVolume(value);sound.level=value;}
+    catch(e){soundTarget=null;readSound();toast("Use the TV volume buttons.");}
+    paintSound();
+    // Read back once after a burst. Immediate firmware reads may return the old value.
+    clearTimeout(soundCheck);
+    soundCheck=setTimeout(function(){soundTarget=null;readSound();paintSound();},350);
   }
   var airShapes={4:'M4 14v-2a8 8 0 0116 0v2M4 14h3.500v6H4zM16.500 14H20v6h-3.500z',5:'M2 6h20v12H2zM6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10',2:'M7 2h10v20H7zM11 18.500h2'};
   function pill(name,on,shape,title,text,wide){
@@ -108,7 +141,7 @@
   function quickDevices(){
     var wired=/ethernet/i.test(net.type),linked=wired||/wifi/i.test(net.type)||(!net.type&&navigator.onLine),bars=net.signal==null?"":net.signal>.66?"Strong signal":net.signal>.33?"Medium signal":"Weak signal";
     var linkedTo=air.devices.filter(function(d){return !prefs.btHidden.includes(d.id);}),concealed=air.devices.length-linkedTo.length;
-    var out='<div class="quickHead"><h2>Devices</h2><small>'+(linked&&navigator.onLine?"Internet connected":"No internet")+'</small></div><div class="qPair">'+
+    var out='<div class="quickHead"><h2>Control Center</h2><small>'+(linked&&navigator.onLine?"Internet connected":"No internet")+'</small></div><div class="qPair">'+
       pill("wifi",linked,wired?'M9 3h6v6H9zM4 15h6v6H4zM14 15h6v6h-6zM12 9v3M7 15v-3h10v3':'M2 9a15 15 0 0120 0M5.500 12.800a10 10 0 0113 0M9 16.500a5 5 0 016 0M12 20h.01',wired?"Ethernet":net.name||"Wi‑Fi",linked?[bars,net.ip].filter(Boolean).join(" · ")||"Connected":"Not connected")+
       pill("bluetooth",air.known&&air.on,'M7 7l10 10-5 4V3l5 4L7 17',"Bluetooth",!air.known?"Open settings":air.on?(linkedTo.length?"Connected · "+linkedTo.length:"On"):"Off")+'</div>';
     if(air.note)out+='<p class="qNote">'+safeText(air.note)+'</p>';
@@ -136,7 +169,7 @@
     if(name==="airshow"){prefs.btHidden=[];savePrefs();netView.focus="bluetooth";paintSim();return;}
     if(name!=="bluetooth"&&air.asking){air.asking=false;air.note="";}
     if(name==="bluetooth"){switchBluetooth();return;}
-    if(name==="tvmute"){try{tizen.tvaudiocontrol.setMute(!sound.muted);}catch(e){}readSound();paintSim();return;}
+    if(name==="tvmute"){try{tizen.tvaudiocontrol.setMute(!sound.muted);}catch(e){}readSound();paintSound();return;}
     if(name==="slide:tv")return;
     openSim(false);
     if(name==="wifi"||name==="network")launch({id:NETWORK_SETTINGS,name:"Network"});
@@ -154,6 +187,22 @@
     if(!moveFocus(body,netView,k)&&k===38)openSim(false);
     if(air.hide&&netView.focus!=="air:"+air.hide||air.asking&&netView.focus!=="bluetooth"){air.asking=false;air.note=air.hide="";paintSim();}
   }
+  var volumeDrag=null;
+  function dragVolume(e){
+    if(volumeDrag&&volumeDrag.id===e.pointerId&&quick==="devices")
+      setSound(100*(e.clientX-volumeDrag.left)/volumeDrag.width);
+  }
+  simPanel.addEventListener("pointerdown",function(e){
+    if(quick!=="devices"||e.button!==0)return;
+    var bar=e.target.closest('[data-f="slide:tv"] .hBar');
+    if(!bar||!simPanel.setPointerCapture)return;
+    var rect=bar.getBoundingClientRect();
+    bar.setPointerCapture(e.pointerId);
+    volumeDrag={id:e.pointerId,left:rect.left,width:rect.width};
+    setFocus(quickBox(),netView,"slide:tv");dragVolume(e);
+  });
+  simPanel.addEventListener("pointermove",dragVolume);
+  simPanel.addEventListener("lostpointercapture",function(){volumeDrag=null;});
   simPanel.addEventListener("click",function(e){
     if(!e.target.closest(".quick")){openSim(false);return;}
     if(quick==="things"){homeClick(e);return;}
@@ -169,8 +218,7 @@
     var bar=node.querySelector(".hBar");
     if(bar){
       var q=bar.getBoundingClientRect(),at=Math.max(0,Math.min(1,(e.clientX-q.left)/q.width));
-      if(netView.focus==="slide:brightness")setDisplay(5+95*at);
-      else if(netView.focus==="slide:sleepMinutes"){sleepMinutes=5+5*Math.round(at*35);paintSim();}
+      if(netView.focus==="slide:brightness"){var min=displayLevel().min;setDisplay(min+(100-min)*at);}
       else setSound(Math.round(at*100));
     }
     else deviceAct(node.dataset.f);

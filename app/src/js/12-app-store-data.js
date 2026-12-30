@@ -86,30 +86,6 @@
     return THEMES[0];
   }
 
-  function hexToRgba(hex, alpha) {
-    var value = String(hex || "#5A7CFF").replace("#", "");
-    if (value.length === 3) value = value[0] + value[0] + value[1] + value[1] + value[2] + value[2];
-    var n = parseInt(value, 16);
-    if (isNaN(n)) return "rgba(90,124,255," + alpha + ")";
-    return "rgba(" + ((n >> 16) & 255) + "," + ((n >> 8) & 255) + "," + (n & 255) + "," + alpha + ")";
-  }
-
-  function brandColor(name) {
-    var brand = brandFor(name);
-    if (brand && brand.color) return brand.color;
-    return "#5A7CFF";
-  }
-
-  function setGlow(app) {
-    // Static glow only: tinting it per app repaints a 900x340 layer on every
-    // keypress, which cost ~15 fps on this set.
-    if (true) return;
-    if (!el.glow) return;
-    var color = app ? brandColor(app.name) : "#5A7CFF";
-    el.glow.style.background = "radial-gradient(ellipse at 50% 100%, " +
-      hexToRgba(color, app ? 0.20 : 0.10) + ", transparent 66%)";
-  }
-
   function applyTheme() {
     var theme = themeFor(store.theme);
     state.columns = theme.columns;

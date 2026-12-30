@@ -57,6 +57,9 @@ input[type=checkbox]{flex:none;width:21px;height:21px;accent-color:var(--accent)
 .check.consent{margin-top:22px!important}
 footer{padding:15px 32px;gap:12px;border-top:1px solid var(--line)}
 footer .main{min-width:122px}
+footer #back{margin-inline-start:auto}
+footer button{flex-shrink:0}
+footer #hint{min-width:0}
 #hint{font-size:14px;color:var(--soft)}
 .intro{display:flex;justify-content:space-between;align-items:center;gap:25px;padding:6px 0 22px;border-bottom:1px solid var(--line)}
 .intro>div:first-child{min-width:0;overflow-wrap:anywhere}
@@ -133,3 +136,37 @@ dialog .plain{font-size:22px}.row.end,dialog .row{justify-content:flex-end;margi
 #photoGrid figure{position:relative;min-width:0}#photoGrid img{width:100%;aspect-ratio:16/9;border-radius:11px;object-fit:cover}
 #photoGrid button{position:absolute;right:5px;top:5px;padding:2px;width:27px;height:27px;border-radius:50%;background:#101627cf}
 #photoGrid figcaption{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--soft);font-size:13px}
+
+.overviewReturn{display:flex;align-items:center;gap:14px;padding-bottom:18px;color:var(--soft);font-size:14px}
+.overviewReturn button{display:inline-flex;align-items:center;gap:5px;padding:7px 12px 7px 7px;background:#ffffff0b;border-color:var(--line);color:inherit}
+.overviewReturn span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.managePage .editor{margin-top:22px;padding:clamp(18px,2.1vw,30px)}
+.managePage .editor h2:first-child{margin-top:0}
+.managePage .editor h2:not(:first-child),.managePage .row.end{border-top:1px solid var(--line);padding-top:20px;margin-top:24px}
+.managePage #photoGrid:empty,.managePage #xrun:empty,.managePage #erun:empty{display:none}
+.managePage .field input{margin-top:7px}
+
+.serviceList{display:grid;gap:16px;margin-top:18px}
+.service{background:#e8f4ff09;border:1px solid var(--line);border-radius:18px;padding:20px 24px;min-width:0;scroll-margin:16px}
+.serviceHead,.clientLine,.uriLine{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.serviceHead{justify-content:space-between}
+.serviceHead h2{display:flex;align-items:center;gap:9px;margin:0 0 3px;font-size:21px}
+.serviceHead h2:before{content:"";width:10px;height:10px;border-radius:100%;background:#79d3ff;box-shadow:0 0 12px #42c8fa72}
+.spotifyService h2:before{background:#83f5af;box-shadow:0 0 12px #42fa9072}
+.serviceHead button{display:inline-flex;align-items:center;gap:9px}
+.serviceHead .symbol{width:16px;height:16px}
+.service p,.service summary,.serviceField{font-size:14px;line-height:1.45}
+.service details{border:0;margin:10px 0 12px;padding:0}
+.service summary{cursor:pointer;font-weight:500}
+.service .guide{margin:14px 0 16px;padding:16px;background:#07142b38;border-radius:13px;border:1px solid var(--line);max-width:100%}
+.service .guide li{min-width:0;overflow-wrap:anywhere}
+.service .guide strong{font-weight:500;color:var(--ink)}
+.service .guide b{font-size:15px}
+.serviceField{display:block;color:var(--soft);margin-bottom:5px}
+.service .serviceNote,.service [role=status]{margin:7px 0 0;overflow-wrap:anywhere}
+.service [role=status]:not(.state-bad):not(.state-ok){color:var(--accent)}
+.clientLine input{flex:1 1 200px}
+.uriLine{margin-top:8px;gap:8px}
+.uriLine code{overflow-wrap:anywhere;padding:7px 10px}
+.uriLine button{padding:7px 12px;font-size:14px}
+@media(max-width:980px){.service{padding:16px}.serviceHead{gap:8px}.service .guide{padding:12px}.service .guide li{padding-left:34px}}

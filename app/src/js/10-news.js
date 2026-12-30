@@ -47,7 +47,7 @@
   }
   // Delay HTML parsing until the user actually views this story.
   function articleData(it,source){
-    return {title:it.title,time:it.time,url:it.url,image:safePicture(it.image),rawSummary:it.rawSummary,rawBody:"",key:source.group,publisher:source.name,lang:source.lang,
+    return {title:it.title,time:it.time,url:it.url,image:safePicture(it.image),rawSummary:it.rawSummary,key:source.group,publisher:source.name,lang:source.lang,
       area:sources[source.group].label.toUpperCase(),urgent:/^(eilmeldung|breaking( news)?|urgent|última hora|pilne)\b/i.test(it.title)&&Date.now()-it.time<3600000};
   }
   function prepareStory(a){
@@ -56,10 +56,9 @@
     t.innerHTML=a.rawSummary;
     a.summary=t.content.textContent.trim();
     var src=t.content.querySelector("img");
-    if(a.rawBody){t.innerHTML=a.rawBody;src=t.content.querySelector("img")||src;}
     if(!a.image&&src)a.image=safePicture(src.getAttribute("src"));
     a.caption=src?.getAttribute("alt")||"";
-    a.rawBody=a.rawSummary=undefined;
+    a.rawSummary=undefined;
   }
   function pickNews(){
     var cutoff=Date.now()-86400000,seen=new Set();
@@ -190,7 +189,6 @@
     if(key===36)pane.scrollTop=0;
     else if(key===35)pane.scrollTop=pane.scrollHeight;
     else pane.scrollTop+=step;
-    if(pane.onscroll)pane.onscroll();
   }
 
   function waitingCard(kind){return '<div class="storyCard '+kind+'"><figure class="wait"></figure><div>'+skeleton("skelShort")+skeleton("skelLine",2)+'</div></div>';}

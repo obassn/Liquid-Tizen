@@ -1,16 +1,16 @@
   // News, prices, films and the photo of the day, read directly from their sources.
-  var contentCache=new Map();
-  function cached(key,ttl,load){
-    var entry=contentCache.get(key);
+  var contentCache=new Map(),articleCache=new Map();
+  function cached(key,ttl,load,store=contentCache,limit=40){
+    var entry=store.get(key);
     if(!entry||entry.until<Date.now()){
-      var data=Promise.resolve().then(load).catch(function(e){contentCache.delete(key);throw e;});
-      contentCache.set(key,entry={until:Date.now()+ttl,data:data});
-      if(contentCache.size>40)contentCache.delete(contentCache.keys().next().value);
+      var data=Promise.resolve().then(load).catch(function(e){if(store.get(key)===entry)store.delete(key);throw e;});
+      store.set(key,entry={until:Date.now()+ttl,data:data});
+      if(store.size>limit)store.delete(store.keys().next().value);
     }
     return entry.data;
   }
   async function request(url,opts){
-    var fallback=typeof AbortSignal.timeout==="function"?AbortSignal.timeout(10000):null;
+    var fallback=opts?.signal||(typeof AbortSignal.timeout==="function"?AbortSignal.timeout(10000):null);
     var r=await fetch(url,Object.assign({signal:fallback,credentials:"omit",referrerPolicy:"no-referrer"},opts));
     if(!r.ok)throw Error("Unavailable");
     return r;
@@ -21,21 +21,24 @@
     else raw=raw.replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,"&");
     return raw.replace(/&#(x[0-9a-f]+|[0-9]+);/gi,function(all,n){var v=Number(n.replace(/^x/i,"0x"));return v>=32&&v<=0x10ffff?String.fromCodePoint(v):"";});
   }
-  // Reads RSS 2.0, RSS 1.0 and Atom. Newest first, nothing older than two days.
+  // Reads RSS 2.0, RSS 1.0 and Atom. Newest first, nothing older than one day.
   function parseFeed(text){
     if(!/<(rss|rdf:RDF|feed)\b/i.test(text))throw Error("Not a feed");
-    var items=[];
+    var items=[],now=Date.now();
     for(var m of text.matchAll(/<(item|entry)\b[^>]*>([\s\S]*?)<\/\1>/gi)){
       var item=m[2],field=function(key){return entityText(item.match(new RegExp("<"+key+"(?:\\s[^>]*)?>([\\s\\S]*?)</"+key+">","i"))?.[1]||"");};
       var url=field("link")||entityText(item.match(/<link\b(?![^>]*rel=["'](?!alternate))[^>]*\bhref=["']([^"']+)/i)?.[1]||"");
       var time=Date.parse(field("pubDate")||field("dc:date")||field("published")||field("updated")),title=field("title").replace(/<[^>]+>/g,"").replace(/&amp;/g,"&").trim();
-      if(!title||!Number.isFinite(time)||time>Date.now()+300000||Date.now()-time>=172800000||!/^https?:\/\//.test(url))continue;
-      var body=field("content:encoded")||field("content"),summary=field("description")||field("summary");
-      var picture=item.match(/<(?:media:thumbnail|media:content|enclosure)\b[^>]*?\burl=["'](https:[^"']+)["']/i)?.[1]||(body+summary).match(/<img[^>]*src=["'](https:[^"']+)/i)?.[1]||"";
+      if(!title||!Number.isFinite(time)||time>now+300000||now-time>=86400000||!/^https?:\/\//.test(url))continue;
+      var summary=field("description")||field("summary");
+      var picture=item.match(/<(?:media:thumbnail|media:content|enclosure)\b[^>]*?\burl=["'](https:[^"']+)["']/i)?.[1]||summary.match(/<img[^>]*src=["'](https:[^"']+)/i)?.[1]||"";
+      if(!picture)picture=(field("content:encoded")||field("content")).match(/<img[^>]*src=["'](https:[^"']+)/i)?.[1]||"";
       items.push({title:title,time:time,url:url.replace(/^http:/,"https:"),image:/\.(mp3|mp4|m3u8)\b/i.test(picture)?"":picture.replace(/&amp;/g,"&"),rawSummary:summary.slice(0,1250)});
       if(items.length>=40)break;
     }
-    return items.sort(function(a,b){return b.time-a.time;});
+    items.sort(function(a,b){return b.time-a.time;});
+    // V8 slices can keep a multi-megabyte feed alive through a single short title.
+    return text.length>131072?JSON.parse(JSON.stringify(items)):items;
   }
   function readFeed(url){return cached("feed "+url,170000,async function(){return parseFeed(await (await request(url)).text());});}
   function readArticle(url){
@@ -49,8 +52,10 @@
       if(!body)body=raw.match(/<main\b[\s\S]*?<\/main>/i)?.[0]||"";
       // Some publishers carry the text only in their structured data.
       var data=(raw.match(/<script[^>]+application\/ld\+json[^>]*>[\s\S]*?<\/script>/gi)||[]).filter(function(s){return s.includes("articleBody");}).slice(0,2).join("");
-      return {body:body+data,img:img?img.replace(/&amp;/g,"&"):""};
-    });
+      // Do not retain the publisher's full page via slices in the thumbnail or reader cache.
+      var result={body:body+data,img:img?img.replace(/&amp;/g,"&"):""};
+      return raw.length>131072?JSON.parse(JSON.stringify(result)):result;
+    },articleCache,5);
   }
 
   // ---- prices (Yahoo Finance)

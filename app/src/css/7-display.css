@@ -11,4 +11,25 @@
 #tokenEditor :focus{border-color:white;background:#26344f}
 #tokenEditor [role=status]{color:#ffcca2}
 
-.qSound .hSlide[data-f="slide:brightness"] span,.qSound .hSlide[data-f="slide:sleepMinutes"] span{width:205px;font-size:23px}
+/* 162 + 598 + border leaves clearance above the largest dock at y=800. */
+.quick.compact{width:1040px;border-radius:42px}
+.quick.compact>canvas{width:1040px;height:598px}
+.compact .quickBody{max-height:598px;overflow:auto;padding:22px 30px 26px;scrollbar-width:none}
+.compact .quickBody::-webkit-scrollbar{display:none}
+.compact .quickHead{margin-bottom:14px}
+.compact .quickHead h2{font-size:34px}
+.compact .qPill{height:80px;border-radius:28px}
+.compact .qPill i{width:52px;height:52px}
+.compact .qSound{margin-top:12px}
+.compact .qSound .hSlide,.compact .qSound button{height:68px}
+.compact .qSound button{width:68px}
+.compact .hSlide span{width:206px;font-size:23px}
+.compact .qSound .hBar{touch-action:none}
+.compact .qSound .hBar i{transition:transform 85ms linear}
+.compact .displayTools button{display:flex;align-items:center;gap:22px;min-height:62px;padding:12px 26px;border-radius:32px;background:#ffffff1c}
+.compact .displayTools strong{margin-left:auto;font-weight:500;font-variant-numeric:tabular-nums}
+.compact .tvChoices{flex-direction:column}
+.compact .hLabel{margin:14px 4px 8px}
+.compact .qInputs button{height:74px;border-radius:24px}
+.compact .quickFoot{margin-top:14px}
+.compact .quickFoot button{height:60px}

@@ -255,9 +255,7 @@
       setTimeout(clockMinute,60005-Date.now()%60000);
     }
     setTimeout(clockMinute,60005-Date.now()%60000);
-    document.addEventListener("visibilitychange",function(){if(!document.hidden)tick();});
-    onLater(loadWeather);
-    setInterval(function(){if(!document.hidden)loadWeather();},900000);
+    onLater(scheduleWeather);
     if (window.tizen && window.tizen.tvinputdevice) {
       ["MediaPlayPause", "MediaPlay", "MediaPause", "MediaStop",
        "MediaTrackPrevious", "MediaTrackNext", "MediaFastForward", "MediaRewind",

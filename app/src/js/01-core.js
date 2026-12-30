@@ -61,7 +61,6 @@
   var SETTINGS_APP = "com.samsung.tv.coba.setting";
   var SAMSUNG_HOME = "com.samsung.tv.csfs";
   var NETWORK_SETTINGS = "org.tizen.NetworkSetting-Tizen";
-  var SOURCE_APP = "com.samsung.tv.coba.source";
   var LIVETV_APP = "com.samsung.tv.coba.livetv";
   var STORE_KEY = "cleanhome.v2";
   var MAX_DOCK = 9;
@@ -163,15 +162,12 @@
     titleStack: document.getElementById("title-stack"),
     subStack: document.getElementById("sub-stack"),
     dock: document.getElementById("dock"),
-    dockPlate: document.getElementById("dock-plate"),
-    gridPlate: document.getElementById("grid-plate"),
     grid: document.getElementById("grid"),
     empty: document.getElementById("empty"),
     emptyText: document.getElementById("empty-text"),
     toast: document.getElementById("toast"),
     wallpicker: document.getElementById("wallpicker"),
     wallgrid: document.getElementById("wallgrid"),
-    glow: document.getElementById("glow"),
     greeting: document.getElementById("greeting"),
     npCard: document.getElementById("np-card"),
     npArt: document.getElementById("np-art"),

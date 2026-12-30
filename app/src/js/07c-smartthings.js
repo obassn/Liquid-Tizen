@@ -1,7 +1,7 @@
   // Direct requests use the credential supplied on the TV or during Setup.
   var ST_BASE = "https://api.smartthings.com";
   var ST_SENSITIVE = /lock|doorControl|valve|oven|cooktop|alarm|garageDoor|thermostat|heating|washer|dryer|robotCleaner|rangeHood|refrigerat/i;
-  var stState = { meta: {}, devices: [], stamp: 0, rooms: {}, roomsAt: 0, scenes: [], pending: {} };
+  var stState = { meta: {}, devices: [], rooms: {}, roomsAt: 0, scenes: [], pending: {} };
   function stNum(v) { return typeof v === "number" && isFinite(v); }
   function stTexts(v) { return Array.isArray(v) ? v.filter(function (x) { return typeof x === "string"; }).slice(0, 12) : []; }
 
@@ -95,7 +95,12 @@
     return c.value === value;
   }
   function stError(e){
-    if(e&&e.code===401)return "SmartThings token expired. Replace it in Devices.";
+    if(CONFIG.smartthings?.provider==="ha"){
+      if(e?.code===401||e?.code===403)return "Home Assistant denied access. Sign in again in Setup → Connections.";
+      if(e?.code===404)return "Entity removed. Refresh the device list.";
+      return "Could not reach Home Assistant. Check the server and connection.";
+    }
+    if(e&&e.code===401)return "SmartThings token expired. Update it in Setup → Connections.";
     if(e&&e.code===403)return "Check permission to read and control devices in SmartThings.";
     if(e&&e.code===404)return "This device was removed. Refresh the device list.";
     if(e&&e.code===429)return "SmartThings is busy. Wait a minute before refreshing.";
@@ -104,6 +109,7 @@
   async function stApi(path,opts){
     opts=opts||{};
     if(!/^\/v1\//.test(path))throw Error("Invalid SmartThings path");
+    if(CONFIG.smartthings?.provider==="ha")return haRequest(path,opts);
     var ctrl=new AbortController(),timer=setTimeout(function(){ctrl.abort();},opts.ms||9000);
     try{
       var init={method:opts.method||"GET",cache:"no-store",redirect:"error",credentials:"omit",headers:{Authorization:"Bearer "+(opts.token||CONFIG.smartthings.token)},signal:ctrl.signal};
@@ -164,9 +170,9 @@
     if(generation!==stEpoch)throw Error("Account or devices changed");
     listed.forEach(item=>{if(item.deviceId&&item.components?.length)meta[item.deviceId]=item;});
     var items=Object.values(meta),idx=0,live=[],denied=null;
-    await stReadRooms(items);
+    var rooms=stReadRooms(items);
     async function worker(){
-      while(idx<items.length&&!denied){
+      while(idx<items.length&&!denied&&generation===stEpoch){
         var item=items[idx++],id=item.deviceId;
         try{
           var d=stNormalize(await stBuildDevice(item));
@@ -178,10 +184,12 @@
         }
       }
     }
-    await Promise.all([worker(),worker(),worker(),worker()]);
+    await Promise.all([rooms,worker(),worker(),worker(),worker()]);
+    if(generation!==stEpoch)throw Error("Account or devices changed");
+    live.forEach(d=>{d.room=stState.rooms[meta[d.id].roomId]||"";});
     if(denied)throw denied;
     live.sort((a,b)=>a.name.localeCompare(b.name));
-    if(generation===stEpoch){stState.meta=meta;stState.devices=live;stState.stamp=Date.now();}
+    if(generation===stEpoch){stState.meta=meta;stState.devices=live;}
     return live;
   }
   async function stListScenes() {
@@ -200,24 +208,27 @@
       var cmd;
       try { cmd = stCommandFor(target, type, value); } catch (e) { return { error: "This device does not support that change." }; }
       var reply = await stApi("/v1/devices/" + id + "/commands", { method: "POST", body: { commands: [cmd] }, ms: 9000 });
-      if (reply?.results?.some(x=>/fail|reject|error|denied/i.test(x.status))) return { error: "SmartThings rejected this change." };
-      var meta = stState.meta[id], pauses = [300, 650, 1250, 1800];
+      if (reply?.results?.some(x=>/fail|reject|error|denied/i.test(x.status))) return { error: "Device rejected this change." };
+      var meta = stState.meta[id], pauses = [120, 450, 900, 1700], lastActual;
       for (i = 0; i < pauses.length; i++) {
         await new Promise(function (res) { setTimeout(res, pauses[i]); });
+        if(stState.meta[id]!==meta)return {error:"Device changed. Refresh to check."};
         var actual;
         try{actual=stNormalize(await stBuildDevice(meta,true));}
         catch(e){if(e.code||i===pauses.length-1)throw e;continue;}
-        if (actual && actual.id === id) {
+        if (actual && actual.id === id && stState.meta[id]===meta) {
           actual.room = actual.room || target.room;
+          lastActual=actual;
           if (stReached(actual, type, value)) {
             for (var j = 0; j < stState.devices.length; j++) if (stState.devices[j].id === id) stState.devices[j] = actual;
             return { device: actual, devices: stState.devices };
           }
         }
       }
-      return { error: "Change not confirmed. Refresh to check the device." };
+      if(lastActual)stState.devices=stState.devices.map(d=>d.id===id?lastActual:d);
+      return { error: "Change not confirmed. Refresh to check the device.",device:lastActual };
     } catch (err) {
-      return {error:stError(err)};
+      return {error:stError(err),code:err?.code};
     } finally { delete stState.pending[id]; }
   }
   async function stDirect(payload) {
@@ -231,14 +242,13 @@
         for (i = 0; i < stState.scenes.length; i++) if (stState.scenes[i].id === payload.id) { scene = stState.scenes[i]; break; }
         if (!scene) return { error: "This scene no longer exists." };
         await stApi("/v1/scenes/" + scene.id + "/execute", { method: "POST", ms: 9000 });
-        stState.stamp = 0;
         return { scene: scene };
       }
       var type = payload.op === "set" ? payload.control : (typeof payload.op === "number" ? "level" : "power");
       var value = payload.op === "set" ? payload.value : payload.op;
       return await stControl(payload.id, type, value);
     } catch (err) {
-      return {error:stError(err)};
+      return {error:stError(err),code:err?.code};
 
     }
   }

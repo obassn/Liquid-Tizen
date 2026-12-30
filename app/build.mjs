@@ -51,7 +51,8 @@ function markPhrases(code){
   return code;
 }
 const files=readdirSync("src/js").sort(),plain=f=>/^(00-|07-sky)/.test(f);
-const wrap="(function(){"+files.filter(f=>f.startsWith("00-")).map(f=>text("src/js/"+f)).join("\n")+"\nvar newsCatalog="+text("news-sources.json")+";\n";
+const tvVersion=text("static/config.xml").match(/<widget\b[^>]*\bversion="(\d+\.\d+\.\d+)"/)[1];
+const wrap="(function(){var bundledTVVersion="+JSON.stringify(tvVersion)+";"+files.filter(f=>f.startsWith("00-")).map(f=>text("src/js/"+f)).join("\n")+"\nvar newsCatalog="+text("news-sources.json")+";\n";
 const body=files.filter(f=>!f.startsWith("00-")).map(f=>text("src/js/"+f)).join("\n");
 const marked=markPhrases(wrap+body+"})();");
 function writeLanguages(out){

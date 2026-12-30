@@ -97,11 +97,17 @@ func whyNot(address string) error {
 		return err
 	}
 	info, err := askTV(ip, 4*time.Second)
+	return connectionHelp(ip, info, err, dashboard)
+}
+
+// Use existing results from the probe. Retrying a failed dashboard or TV
+// request here doubles the wait on TVs with blocked or timed-out ports.
+func connectionHelp(ip string, info tvInfo, err error, findDashboard func(string) string) error {
 	switch {
 	case err != nil:
 		return errors.New("No TV answers at this address. Is it switched on and in the same network?")
 	case rooted(info):
-		page := dashboard(ip)
+		page := findDashboard(ip)
 		if page == "" {
 			page = "http://" + ip + ":8099/"
 		}
@@ -117,10 +123,10 @@ func (s *server) connect(address string) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	info, _ := askTV(ip, 4*time.Second)
+	info, infoErr := askTV(ip, 4*time.Second)
 	c, port, err := s.dial(address)
 	if err != nil {
-		return nil, whyNot(address)
+		return nil, connectionHelp(ip, info, infoErr, dashboard)
 	}
 	defer c.Close()
 	if info.DUID, err = c.duid(); err != nil {
@@ -170,9 +176,22 @@ func (s *server) probe() map[string]tvState {
 		group.Add(1)
 		go func() {
 			defer group.Done()
+			// Status and dashboard are independent of the authenticated SDB
+			// connection. Keep slow HTTP timeouts off its critical path.
+			var status sync.WaitGroup
+			var info tvInfo
+			var infoErr error
+			var page string
+			status.Add(2)
+			go func() {
+				defer status.Done()
+				info, infoErr = askTV(t.IP, 3*time.Second)
+			}()
+			go func() {
+				defer status.Done()
+				page = dashboard(t.IP)
+			}()
 			var state tvState
-			info, err := askTV(t.IP, 3*time.Second)
-			state.On, state.HostIP, state.Rooted, state.Dashboard = err == nil, info.DevIP, rooted(info), dashboard(t.IP)
 			address := t.IP
 			if t.Port != 0 {
 				address = net.JoinHostPort(t.IP, strconv.Itoa(t.Port))
@@ -180,16 +199,21 @@ func (s *server) probe() map[string]tvState {
 			if c, port, err := s.dial(address); err == nil {
 				// Another TV may have this address by now.
 				if duid, err := c.duid(); err == nil && tvID(duid) == t.ID {
-					state.On, state.Port = true, port
+					state.Port = port
 					state.Tizen = c.capability()["platform_version"]
 				}
 				c.Close()
 			}
-			if state.On && state.Port == 0 {
-				state.Help = whyNot(t.IP).Error()
+			if state.Port != 0 {
+				if on, version := askApp(t.IP); on {
+					state.Version = version
+				}
 			}
-			if on, version := askApp(t.IP); on && state.Port != 0 {
-				state.Version = version
+			status.Wait()
+			state.On = infoErr == nil || state.Port != 0
+			state.HostIP, state.Rooted, state.Dashboard = info.DevIP, rooted(info), page
+			if state.On && state.Port == 0 {
+				state.Help = connectionHelp(t.IP, info, nil, func(string) string { return page }).Error()
 			}
 			lock.Lock()
 			out[t.ID] = state

@@ -20,12 +20,13 @@
     },prefs.widgetSeconds*1000);
   }
   function entries(){
+    if(group===9)return [["Check for updates",homeRelease.checking?"Checking…":"GitHub   ›"]];
     if(group===7)return optionsWP();
     if(group===6)return [["Auto-rotate",rotationLabel()+"   ›"],["Edit widgets",String(chosen.length)]];
     if(group===0)return [["Location",(prefs.city||"Choose")+"   ›"],["Weather source",weatherSources.find(function(w){return w[0]===prefs.weatherModel;})?.[1]||"Automatic"],["Temperature",prefs.f?"Fahrenheit":"Celsius"],["Show on Home",prefs.show?"On":"Off"],["7-day forecast","Open"],["Refresh weather",busy?"Updating…":weatherTime?"Updated "+new Date(weatherTime).toTimeString().slice(0,5):"Refresh"]];
-    if(group===1)return [["Home ticker",prefs.news===3?"Off":"On"],["Scroll speed",prefs.pace===8?"Fast":prefs.pace===20?"Slow":"Normal"],["Refresh news",prefs.news===3?"Off":"Refresh"]];
+    if(group===1)return [["News bar on Home",prefs.news===3?"Off":"On"],["Scroll speed",prefs.pace===8?"Fast":prefs.pace===20?"Slow":"Normal"],["Refresh news",prefs.news===3?"Off":"Refresh"]];
     if(group===2)return [["Wallpaper",WALLPAPERS[wallpaperIndex].name],["Theme",themeFor(store.theme).name],["Edit Home",String(state.dock.length)],["Refresh apps","Scan TV"],["Live theme",prefs.live===false?"Off":sceneLabel()],["Visual effects",fullEffects()?"Full":"Smooth"],["Screensaver",prefs.saver?"After "+saverLabel():"Off"],["Screensaver wallpaper",saverDims[prefs.saverDim][0]],["Start screensaver","Preview"]];
-    if(group===4)return [["Console",pinned.name+"   ›"],["HDMI port","HDMI "+pinned.n+"   ›"],["Open console","HDMI "+pinned.n],["HDMI inside Clean Home",prefs.hdmiInside?"On":"Off"]];
+    if(group===4)return [["Console",pinned.name+"   ›"],["HDMI port","HDMI "+pinned.n+"   ›"],["Open console","HDMI "+pinned.n],["Preview inside Clean Home","HDMI "+pinned.n]];
     if(group===3)return CONTROLS.slice(0,5).map(function(x,i){return [x.label,i===pinned.n?pinned.name:i?(hdmiConnected(i)?"Connected":"Switch input"):"Tuner"];});
     if(group===8)return [["Language",(prefs.lang?LANGUAGES[LANG]:"Same as TV")+"   ›"],["Country",countryName(prefs.country)+"   ›"]];
     return [["Network",state.network==="ETHERNET"?"Ethernet":state.wifiSsid||"Wi-Fi"],["TV settings","Samsung"],["Ambient mode","Open"],["Samsung Home","Open"]];
@@ -47,6 +48,11 @@
       right='<div class="wallOptions">'+right+'</div>';
     }
     if(group===4)right='<div class="consolePreview"><div class="gameTile '+pinned.brand+'">'+consoleArt()+'</div><div><strong>'+pinned.name+'</strong><br>HDMI '+pinned.n+' · Pinned to Home</div></div>'+right;
+    if(group===9){
+      readAboutNetwork();
+      right=aboutContent()+right;
+      notes[9]="To install an update, open Clean Home Setup on your PC, select this TV and choose Update.";
+    }
     var panelHTML='<aside><h1>Settings</h1>'+left+'</aside><section><small>'+safeText(APP_NAME)+'</small><h2>'+groups[group]+'</h2>'+right+'<p class="note">'+safeText(notice||notes[group])+'</p></section><footer>'+(row<0?"↑ ↓ &nbsp; Browse &nbsp; &nbsp; OK &nbsp; Select &nbsp; &nbsp; Back &nbsp; Close":"OK &nbsp; Select &nbsp; &nbsp; ← &nbsp; Categories &nbsp; &nbsp; Back &nbsp; Return")+'</footer>';
     if(el.controlsList._last!==panelHTML){el.controlsList.innerHTML=panelHTML;el.controlsList._last=panelHTML;}
   }
@@ -65,6 +71,7 @@
     }else if(k===13||k===39){
       notice="";
       if(row<0)row=0;
+      else if(group===9){checkHomeUpdate(true);return;}
       else if(group===0){
         if(row===0){closeControls();openPicker("place");return;}
         if(row===1){
@@ -97,10 +104,9 @@
           closeControls();fromConsole=false;state.zone="widget";editWidgetFocus=false;paintFocus();openWidget(true);return;
         }
       }else if(group===4){
-        if(row===2){closeControls();switchSource("HDMI"+pinned.n);return;}
+        if(row===2||row===3){closeControls();switchSource("HDMI"+pinned.n,row===3);return;}
         if(row===0)prefs.consoleModel=(prefs.consoleModel+1)%consoles.length;
         else if(row===1)prefs.consolePort=pinned.n%4+1;
-        else prefs.hdmiInside=!prefs.hdmiInside;
         configureConsole();applyConnections();
       }else{state.controlsIndex=group===3?row:[6,7,5,10][row];controlsActivate();}
       savePrefs();

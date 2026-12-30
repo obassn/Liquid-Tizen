@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"image"
 	"image/jpeg"
+	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"testing"
 )
 
@@ -55,5 +57,47 @@ func TestAppVersionComesFromWidget(t *testing.T) {
 	}
 	if widgetVersion([]byte(`<?xml version="1.0"?><widget version="1.7.0"/>`)) != "1.7.0" {
 		t.Fatal("read XML declaration as app version")
+	}
+}
+
+func TestPhotoSelection(t *testing.T) {
+	folder := t.TempDir()
+	path := filepath.Join(folder, "a photo.jpg")
+	var src bytes.Buffer
+	if err := jpeg.Encode(&src, image.NewRGBA(image.Rect(0, 0, 50, 50)), nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, src.Bytes(), 0600); err != nil {
+		t.Fatal(err)
+	}
+	var s photoSelection
+	read := func(id string, want int) {
+		t.Helper()
+		w := httptest.NewRecorder()
+		s.serve(w, id)
+		if w.Code != want || (want == 200 && (!bytes.Equal(w.Body.Bytes(), src.Bytes()) || w.Header().Get("Content-Type") != "image/jpeg")) {
+			t.Fatalf("photo response %d, want %d", w.Code, want)
+		}
+	}
+	read(path, 404)
+	first := s.selectFiles([]string{path})
+	if first[0]["name"] != "a photo.jpg" {
+		t.Fatal("expected basename")
+	}
+	old := first[0]["id"]
+	if len(s.selectFiles(nil)) != 0 {
+		t.Fatal("cancel")
+	}
+	read(old, 404)
+	ids := s.selectFiles([]string{path, path})
+	read(ids[0]["id"], 200)
+	read(ids[0]["id"], 404)
+	read(ids[1]["id"], 200)
+	if err := os.WriteFile(path, []byte("not an image"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	read(s.selectFiles([]string{path})[0]["id"], 400)
+	if len(s.selectFiles(make([]string, 40))) != maxPhotos {
+		t.Fatal("photo limit")
 	}
 }

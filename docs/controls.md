@@ -1,4 +1,4 @@
-# Clean Home Setup 1.1.0 and Clean Home 1.7.0
+# Clean Home Setup 1.1.1 and Clean Home 1.7.2
 
 The installer uses a frameless native Wails window with WebView2 on Windows, WKWebView on macOS and WebKitGTK on Linux. Account sign-in and external documentation can still open the default browser. A normal desktop launch does not start a network listener. The explicit CLEANHOME_PORT preview mode uses a loopback listener.
 
@@ -24,7 +24,7 @@ Select a TV, open **Remote buttons**, then choose **Listen**. Press one button, 
 
 ## HDMI test
 
-Choose the port under **Settings → Console**. Wake the source and verify picture and sound using the native source menu first. Try the launcher shortcut, return using Home, then repeat with **HDMI inside Clean Home** enabled and use Back. Try a sleeping source and check that switching recovers after wake. The launcher retries discovery up to three times and cancels stale callbacks on return. A TV that never delivers a launch or resume event cannot guarantee Home from an external input. See Samsung’s [TVWindow API](https://developer.samsung.com/smarttv/develop/api-references/tizen-web-device-api-references/tvwindow-api.html).
+Choose the port under **Settings → Console**. With the console asleep, select its dock shortcut and verify the input number on Samsung’s HDMI or no-signal screen. Wake the console, check picture and sound, then use Home to return and repeat. On compatible TVs, also try **Preview inside Clean Home** and press Back to exit. If Samsung’s viewer ignores or rejects the request, Clean Home tries the TVWindow API and cancels outstanding requests when the app leaves the foreground. A TV that never delivers a launch or resume event cannot guarantee Home from an external input. See Samsung’s [TVWindow API](https://developer.samsung.com/smarttv/develop/api-references/tizen-web-device-api-references/tvwindow-api.html).
 
 ## Debloat
 
@@ -45,3 +45,10 @@ Push builds create CI artifacts. A manual run of the Release workflow on main al
 - [Vetro version support](https://github.com/andrearicci93/vetro) and [dashboard controls](https://github.com/andrearicci93/vetro/blob/main/app/service/dashboard.js)
 - [Retail firmware differences](https://github.com/ardazeytin/samsung-tizen-tv-debloat) and [Samsung debloat notes](https://github.com/ramosand/samsung-debloat)
 - [Brunner's button experiment](https://brunner.ninja/2026/11/07/remapping-samsung-remote-buttons-to-jellyfin-and-plex/) requires privileged access and concerns dedicated app keys.
+
+## Control Center checks
+
+- Choose the sliders icon. Adjust the volume with the remote and confirm that the displayed level follows the TV. Move down to brightness. The **Home brightness** fallback affects the launcher and leaves external inputs unchanged.
+- For a timer test, connect SmartThings directly in Setup. Clean Home looks for a unique match to the TV’s hardware ID. A single TV in the account or a matching model name alone is insufficient. If asked, select the correct device by name, room and ID. If you cannot distinguish it, leave without starting the timer.
+- Select the duration with Left and Right. Press OK to start and verify the countdown, then OK to cancel. The launcher checks the chosen device again at expiry. Keep Clean Home active for this test.
+- With Home Assistant, check that the TV can reach the same HTTPS server as Setup. Verify an individual light and a scene. If access was revoked, sign in again under **Connections** and reinstall.

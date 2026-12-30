@@ -14,6 +14,11 @@
 <label class="check"><input id="motion" type="checkbox">Reduce motion</label>
 <label class="check"><input id="auto" type="checkbox">Check for updates at launch</label>
 <h2>Software updates</h2><p id="build"></p><p id="updateStatus" role="status"></p><div id="updateNotes" class="notes"></div><div id="updateBar" class="bar" hidden><i></i></div><div class="row"><button id="checkNow">Check now</button><button id="download" class="main" hidden>Update now</button></div></dialog>
+<dialog id="spotifyWait" aria-labelledby="spotifyWaitHeading">
+  <h2 id="spotifyWaitHeading">Sign in to Spotify</h2>
+  <p id="spotifyWaitText" role="status"></p>
+  <div class="row"><button id="stopSpotify" type="button">Cancel sign-in</button></div>
+</dialog>
 <dialog id="approval"><h2 id="actionName"></h2><p id="actionText"></p><form method="dialog" class="row"><button value="cancel" autofocus>Cancel</button><button value="apply" class="main">Confirm</button></form></dialog>
 <div id="alert" role="status" hidden></div>
 <div class="sky" aria-hidden="true"></div>
@@ -32,6 +37,6 @@
     <footer><p id="hint" role="status"></p><button id="back">Back</button><button id="next" class="main">Continue</button></footer>
   </section>
 </main>
-<script src="window.js"></script><script src="studio.js"></script><script src="setup.js"></script>
+<script src="window.js"></script><script src="studio.js"></script><script src="connections.js"></script><script src="setup.js"></script>
 </body>
 </html>

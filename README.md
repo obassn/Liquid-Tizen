@@ -1,6 +1,6 @@
 # Clean Home for Samsung TVs
 
-**Clean Home 1.7.0** puts your apps, HDMI inputs, news, weather and smart home on one screen. **Clean Home Setup 1.1.0** installs it from Windows, macOS or Linux. Once installation finishes, you can turn the computer off.
+**Clean Home 1.7.2** puts your apps, HDMI inputs, news, weather and smart home on one screen. **Clean Home Setup 1.1.1** installs it from Windows, macOS or Linux. Once installation finishes, you can turn the computer off.
 
 ![Clean Home with a console shortcut, app dock, weather and market widget](docs/screenshots/home.jpg)
 
@@ -37,6 +37,25 @@ One photo becomes the wallpaper. A new set of two or more starts rotating automa
 
 ![Choosing personal backgrounds and applying them to a TV](docs/screenshots/backgrounds.png)
 
+### Connect your smart home and Spotify
+
+Open **Connections** during setup or **Overview → Connections** for a saved TV. In **Smart home**, choose one provider or leave the connection off.
+
+**SmartThings · direct** works without a home server and supports timed TV power-off on compatible TVs. Open the [personal access tokens page](https://account.smartthings.com/tokens) and sign in with Samsung. Choose **Generate new token**, name it Clean Home and allow device listing, reading and control. Add location read access for rooms and scene read and execute access for scenes. Choose **Generate Token** and copy the value immediately. Paste it into **Personal access token** in Setup. New [personal access tokens](https://developer.smartthings.com/docs/getting-started/authorization-and-permissions) normally expire after 24 hours. Replace an expired token in Connections and apply the change to your TV.
+
+**Home Assistant · renewable access** works with an existing Home Assistant server. Your computer can shut down after setup, but the server must stay online. Clean Home can switch lights, switches and fans, adjust supported light brightness and run scenes. The TV sleep timer requires the direct SmartThings connection.
+
+1. Add your devices in Home Assistant under **Settings → Devices & services**. For SmartThings devices, add the SmartThings integration there first.
+2. Enter the HTTPS address your TV and computer can reach, for example `https://home.example.org:8123`. Omit dashboard paths and query strings.
+3. Choose **Sign in with Home Assistant**, approve access in your browser and return to Setup. Use a dedicated account. Setup stores the OAuth authorization in the system keyring and includes a refresh token in your private TV package.
+4. Continue the wizard or choose **Apply & reinstall**. The TV refreshes its access directly with your server. To disconnect, revoke the grant in your Home Assistant profile and switch the provider to **Off** in Setup.
+
+**Spotify** is independent of the smart home provider. Open the [Spotify developer dashboard](https://developer.spotify.com/dashboard) with your Premium account. Create or edit an app, choose Web API and Web Playback SDK if offered, and add `http://127.0.0.1:8795/callback` to **Redirect URIs**. Use **Copy URI** in Setup to avoid typing errors. Save the app, copy the **Client ID** from its settings, paste it into Setup and choose **Connect Spotify**. Approve access in the browser and return to Setup. Never paste the Client Secret.
+
+Continue the wizard or choose **Apply & reinstall** on the saved TV.
+
+![Optional services and browser sign-in in Connections](docs/screenshots/connections.png)
+
 ## Home, shortcuts and HDMI
 
 | TV configuration | What to use |
@@ -50,7 +69,8 @@ Samsung reserves the global Home button on stock firmware. A suspended launcher 
 - **Home & startup** manages the Home action separately from power-on behavior on supported Vetro installations.
 - **Remote buttons** lets you listen for a key, choose an installed app and confirm a shortcut. Reserved keys and advanced mappings stay protected.
 - **Privacy**, **System** and **Debloat** show supported controls for viewing data, advertising, voice assistants, updates, background delivery, boot, performance, network access and optional apps. Blocking updates can prevent security fixes. Removing apps may erase data.
-- **Settings → Console** on the TV selects the console and port. Wake the console first. Try **HDMI inside Clean Home** for full-screen video with **Back** to return on compatible models. If the TV cannot select the source, use its source picker. Turn off this option for normal input switching.
+- **Settings → Console** selects the console and HDMI port. The dock shortcut asks Samsung’s TV viewer to open that input, even if the console is asleep. On compatible TVs you can also choose **Preview inside Clean Home** and return with **Back**.
+- **Settings → About** shows the launcher version and local TV IP address. Clean Home checks the latest [GitHub release](https://github.com/obassn/Liquid-Tizen/releases/latest) on startup and shows a brief notice on Home when a newer TV app is available. You can also choose **Check for updates**. The TV checks directly over the internet. To install, open the latest Clean Home Setup on your computer, select the TV and choose **Update**.
 
 ![Remote capture and shortcut editor](docs/screenshots/remote.png)
 
@@ -62,13 +82,20 @@ Press **Down** from the dock to open All apps. Press **Up** from the first row t
 | --- | --- |
 | Weather, news and markets | Choose a forecast day for hourly weather. Edit news sources by country and topic, read available articles with the remote and follow symbols in Stocks. |
 | Where to Watch | Enter a movie or series, select a result and choose a provider. The TV queries JustWatch directly. A second search path handles some catalogue errors. If both fail, select **Results** to search in the TV browser. Region, subscription and provider support determine availability and whether a link opens the title or the app. |
-| SmartThings | Enter a token with device read and control permissions in **Extras** or **Devices**. The TV refreshes the inventory and checks command results. Replace expired tokens in **Devices**. New [personal access tokens](https://developer.smartthings.com/docs/getting-started/authorization-and-permissions) normally expire after 24 hours. |
-| Brightness | **Devices** uses a supported display control when available. **Home brightness** dims just the launcher. The adjacent button opens TV settings. |
-| Sleep | In **Devices**, use left and right to choose your own SmartThings TV and press OK. Set 5–180 minutes and confirm the named TV. Select the timer again to cancel. Power-off requires a connected TV with switch control, a valid token and a running launcher. Other apps can suspend it. Use Samsung's own sleep timer for those sessions. |
+| Smart home | The SmartThings panel shows favourites and scenes. Open the full page for more controls. Available devices depend on your selected provider. |
+| Control Center | Open the sliders icon in the top bar. Adjust volume with Left and Right or drag the slider. Bluetooth, network settings and HDMI inputs share this panel. Scroll down to reach additional controls. |
+| Brightness | **TV brightness** uses the display interface or a matched TV’s level control when exposed. **Home brightness** adjusts only Clean Home. Use the adjacent button to open Samsung settings for picture controls. |
+| Sleep timer | Select **Sleep timer**, adjust the duration from 5 to 180 minutes with Left and Right and press OK. If Clean Home cannot identify this TV automatically, confirm its identity first. Check the name before starting. The button shows time remaining. Press OK again to cancel. |
 
-![Devices with the local brightness fallback and SmartThings sleep controls](docs/screenshots/devices.jpg)
+![Control Center showing volume, brightness and the active sleep countdown](docs/screenshots/devices.jpg)
+
+The countdown runs in Clean Home and sends the power-off request through SmartThings. It requires a working connection, valid token and a TV with switch control. Another app can suspend the launcher. Use Samsung’s built-in timer for those sessions.
 
 Network features use the TV's internet connection. Service availability, provider changes and firmware network policies can limit them. Screenshots are from the Setup and launcher previews with example devices. Physical HDMI return, remote handling, display changes and power-off still need verification on each model.
+
+### If the launcher feels slow
+
+Try **Settings → Appearance → Visual effects → Smooth** and a still wallpaper. Compare the same sequence of dock movements, opening All apps and returning Home. The launcher now reuses wallpaper previews during overlapping requests, avoids reserving a graphics layer per library icon and updates volume without rebuilding the entire panel.
 
 ## Keep your signing keys
 
@@ -91,5 +118,7 @@ node tools/preview.mjs
 ```
 
 Run `./build.sh` for the host desktop package. The [release workflow](.github/workflows/release.yml) builds both TV targets and five desktop packages. The runtime tests simulate TV APIs without contacting any devices.
+
+For a repeatable browser benchmark, install Chrome and make `playwright-core` available to Node. Run `node tools/perf.cjs` after building the launcher. It exercises both builds with 64, 128 and 256 MB V8 old-space budgets and software CPU throttling. These budgets constrain part of the JavaScript heap. They do not model total TV memory, GPU capacity or actual device frame rates.
 
 Clean Home grew from [samsung-tv-unlock](https://github.com/DavidNgugi/samsung-tv-unlock). Certificate handling builds on [tizen-cert-cli](https://github.com/gifflet/tizen-cert-cli). See [Vetro](https://github.com/andrearicci93/vetro) and [third-party credits](THIRD-PARTY.md).

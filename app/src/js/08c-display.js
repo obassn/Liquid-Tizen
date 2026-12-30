@@ -1,5 +1,5 @@
-  // TV controls are scoped to a TV explicitly chosen by the owner.
-  var sleepMinutes=30,sleepEnd=0,sleepDevice="",sleepJob=0,sleepAlert="",tvCandidate=0;
+  // TV controls are scoped to a TV identified by a matching hardware ID or explicitly confirmed by its owner.
+  var sleepMinutes=30,sleepEnd=0,sleepDevice="",sleepJob=0,sleepAlert="",pickSleepTV=false;
   var tokenDialog=null,localBrightness=100;
   function television(d){
     var meta=stState.meta[d.id];
@@ -7,11 +7,29 @@
       (meta.components||[]).some(c=>(c.categories||[]).some(k=>/^(tv|television)$/i.test(k.name))||
        (c.capabilities||[]).some(x=>/^samsungvd\.(mediaInputSource|pictureMode|tvChannel)/.test(x.id))));
   }
-  function myTV(){
-    var d=device(prefs.controlTV);
-    return d&&television(d)?d:null;
+  var localDuid;
+  function tvIdentity(){
+    if(localDuid===undefined){
+      try{localDuid=window.webapis.productinfo.getDuid();}catch(e){localDuid="";}
+      if(!/^[A-Za-z0-9-]{10,64}$/.test(localDuid)||/^0+$/.test(localDuid))localDuid="";
+    }
+    return localDuid;
   }
-  function selectableTVs(){return devices.filter(d=>television(d)&&control(d,"power"));}
+  function selectableTVs(){
+    return devices.filter(d=>television(d)&&control(d,"power"));
+  }
+  function myTV(){
+    // A name, model, room or single result cannot prove this is the current TV.
+    var id=tvIdentity(),choices=selectableTVs();
+    if(id){
+      var exact=choices.filter(d=>{
+        var m=stState.meta[d.id];
+        return [m.duid,m.ocf?.duid,m.ocf?.deviceUniqueId,m.deviceNetworkId].includes(id);
+      });
+      if(exact.length)return exact.length===1?exact[0]:null;
+    }
+    return choices.find(d=>d.id===prefs.controlTV)||null;
+  }
   function cancelSleep(){
     clearTimeout(sleepJob);sleepJob=0;sleepEnd=0;sleepDevice="";sleepAlert="";
   }
@@ -20,7 +38,7 @@
     if(!sleepEnd)return;
     var ms=sleepEnd-Date.now();
     if(ms>0){
-      sleepJob=setTimeout(sleepTick,Math.min(ms,1000));
+      sleepJob=setTimeout(sleepTick,typeof quick!=="undefined"&&quick==="devices"&&!document.hidden?Math.min(ms,1000):ms);
       var remaining=document.getElementById("sleepRemain");
       if(remaining)remaining.textContent=sleepRemaining();
       return;
@@ -52,8 +70,8 @@
     return null;
   }
   function displayLevel(){
-    var tv=myTV(),c=control(tv,"level"),native=nativeLevel();
-    return {value:native!=null?native:c?c.value:localBrightness,min:5,max:100,local:!c&&native==null};
+    var native=nativeLevel(),c=control(myTV(),"level"),local=!c&&native==null;
+    return {value:native!=null?native:c?c.value:localBrightness,min:local?20:5,max:100,local:local};
   }
   function setDisplay(value){
     var level=Math.max(5,Math.min(100,Math.round(value))),tv=myTV();
@@ -69,47 +87,48 @@
     paintSim();
   }
   function displayControls(){
-    var tv=myTV(),choices=selectableTVs(),level=displayLevel(),connected=!!CONFIG.smartthings?.token;
-    var candidate=choices[tvCandidate%Math.max(1,choices.length)];
-    var out='<h3 class="hLabel">Display &amp; sleep</h3><div class="qSound">'+slider("brightness",level.local?"Home brightness":"TV brightness",level,level.value+"%")+
-      '<button data-f="picture" aria-label="TV picture settings">'+glyph('M3 4h18v13H3zM8 21h8M12 17v4')+'</button></div>';
-    if(level.local)out+='<p class="qNote">Launcher only. Open TV settings for full picture controls.</p>';
-    out+='<div class="displayTools"><button data-f="tvselect"><b>'+(tv?"Selected TV":"Choose this TV")+'</b><small>'+safeText(tv?tv.name:candidate?"← "+candidate.name+" → · OK to select":stBusy?"Checking devices…":"Connect SmartThings")+'</small></button>'+
-      '<button data-f="token">'+(connected?"Replace token":"Connect SmartThings")+'</button></div>';
-    if(sleepEnd)out+='<div class="displayTools"><button data-f="sleep"><b>Cancel sleep timer</b><small id="sleepRemain">'+sleepRemaining()+'</small></button></div>';
-    else if(tv&&control(tv,"power"))out+='<div class="qSound">'+slider("sleepMinutes","Sleep timer",{value:sleepMinutes,min:5,max:180},sleepMinutes+" min")+'</div><div class="displayTools"><button data-f="sleep">Turn off '+safeText(tv.name)+' in '+sleepMinutes+' min</button></div><p class="qNote">Keep Clean Home running. Other apps can suspend the timer.</p>';
-    else out+='<p class="qNote">Select this TV in SmartThings for timed power off. You can also use the TV’s built-in Sleep Timer.</p>';
-    var note=sleepAlert||stMessage;
-    if(note)out+='<p class="qNote">'+safeText(note)+'</p>';
+    var tv=myTV(),level=displayLevel();
+    var out='<div class="qSound">'+slider("brightness",level.local?"Home brightness":"TV brightness",level,level.value+"%")+
+      '<button data-f="picture" aria-label="TV picture settings">'+glyph('M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1M17 12a5 5 0 11-10 0 5 5 0 0110 0')+'</button></div>';
+    var label=sleepEnd?"Cancel sleep timer":"Sleep timer",time=sleepEnd?sleepRemaining():"‹　"+sleepMinutes+" min　›";
+    out+='<div class="displayTools"><button data-f="sleep"><b>'+label+'</b><small>'+safeText(tv?tv.name:"")+'</small><strong id="sleepRemain">'+time+'</strong></button></div>';
+    if(!tv&&pickSleepTV&&!sleepEnd){
+      out+='<div class="displayTools tvChoices">'+selectableTVs().map(d=>'<button data-f="tv:'+safeText(d.id)+'">'+safeText([d.name,d.room,d.id.slice(-6)].filter(Boolean).join(" · "))+'</button>').join("")+'</div>';
+    }
+    if(sleepAlert||stMessage)out+='<p class="qNote">'+safeText(sleepAlert||stMessage)+'</p>';
     return out;
   }
   function displayAction(name){
-    if(name==="token"){editTVToken();return true;}
-    if(name==="tvselect"){
-      var choices=selectableTVs();
-      if(myTV()){cancelSleep();prefs.controlTV="";}
-      else if(choices.length){prefs.controlTV=choices[tvCandidate%choices.length].id;sleepAlert="";}
-      else if(!CONFIG.smartthings?.token)editTVToken();
-      else syncThings(false);
-      savePrefs();paintSim();return true;
-    }
-    if(name==="sleep"){
-      if(sleepEnd)cancelSleep();
-      else if(myTV()&&control(myTV(),"power")){
-        sleepDevice=prefs.controlTV;sleepEnd=Date.now()+sleepMinutes*60000;sleepAlert="";sleepTick();
+    if(name.indexOf("tv:")===0){
+      var selected=selectableTVs().find(d=>d.id===name.slice(3));
+      if(!myTV()&&selected&&!sleepEnd){
+        prefs.controlTV=selected.id;savePrefs();pickSleepTV=false;sleepAlert="";netView.focus="sleep";
       }
       paintSim();return true;
     }
-    return name==="slide:brightness"||name==="slide:sleepMinutes";
+    if(name==="sleep"){
+      var tv=myTV();
+      if(sleepEnd)cancelSleep();
+      else if(tv){
+        sleepDevice=tv.id;sleepEnd=Date.now()+sleepMinutes*60000;sleepAlert="";sleepTick();
+      }else if(!CONFIG.smartthings?.token)editTVToken();
+      else{
+        var choices=selectableTVs();
+        pickSleepTV=choices.length>0;
+        sleepAlert=pickSleepTV?"Confirm which TV you’re using.":stBusy?"Checking SmartThings…":"No controllable TV found.";
+        if(pickSleepTV)netView.focus="tv:"+choices[0].id;
+        else if(!stBusy)syncThings(false);
+      }
+      paintSim();return true;
+    }
+    return name==="slide:brightness";
   }
   function displayKey(k){
     if(k!==37&&k!==39)return false;
     var by=k===39?1:-1;
     if(netView.focus==="slide:brightness")setDisplay(displayLevel().value+by*5);
-    else if(netView.focus==="slide:sleepMinutes"){sleepMinutes=Math.min(180,Math.max(5,sleepMinutes+by*5));paintSim();}
-    else if(netView.focus==="tvselect"&&!myTV()&&selectableTVs().length){
-      var n=selectableTVs().length;tvCandidate=(tvCandidate+n+by)%n;paintSim();
-    }else return false;
+    else if(netView.focus==="sleep"&&!sleepEnd){sleepMinutes=Math.min(180,Math.max(5,sleepMinutes+by*5));paintSim();}
+    else return false;
     return true;
   }
   function editTVToken(){
@@ -122,6 +141,7 @@
     function close(){box.remove();tokenDialog=null;paintSim();}
     buttons[1].onclick=close;
     box.onkeydown=function(e){
+      if(e.keyCode===10072||e.key==="Home"||e.key==="XF86Home")return;
       e.stopPropagation();
       if(e.keyCode===10009||e.keyCode===27){e.preventDefault();close();}
       else if(e.keyCode===40||e.keyCode===65376){e.preventDefault();buttons[0].focus();}

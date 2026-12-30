@@ -30,7 +30,7 @@
     }
     // Headlines enter on the right and leave on the left. Three at a time move as one compositor
     // animation; then those three are dropped and the strip starts again from the same picture.
-    var batch=3,from=newsBox.clientWidth,passed=false;
+    var batch=3,from=null,passed=false;
     tickerStart=function advance(){
       if(!track.isConnected)return;
       if(passed){
@@ -39,10 +39,14 @@
       }
       if(tickerMotion)tickerMotion.cancel();
       tickerMotion=null;
+      if(homeCovered()||!newsBox.clientWidth)return;
+      if(from===null)from=newsBox.clientWidth;
       track.style.transform="translate3d("+from+"px,0,0)";
-      if(homeCovered())return;
       var room=newsBox.clientWidth+60;
-      while(track.children.length<=batch||track.offsetWidth-track.children[batch].offsetLeft<room)append();
+      // Append before measuring, and bound work even when a hidden ancestor
+      // reports a zero-width track during a transition.
+      while(track.children.length<=batch)append();
+      for(var n=0;n<12&&track.offsetWidth-track.children[batch].offsetLeft<room;n++)append();
       var distance=track.children[batch].offsetLeft;
       if(!(distance>0))return;
       tickerMotion=track.animate([{transform:"translate3d("+from+"px,0,0)"},{transform:"translate3d(-"+distance+"px,0,0)"}],
@@ -57,6 +61,7 @@
   // The headlines wait while the remote is in use.
   var tickerRest=0;
   function restTicker(){
+    if(!tickerMotion)return;
     clearTimeout(tickerRest);
     if(tickerMotion&&tickerMotion.playState==="running")tickerMotion.pause();
     tickerRest=setTimeout(function(){if(tickerMotion&&!homeCovered()&&tickerMotion.playState==="paused")tickerMotion.play();},700);
@@ -64,6 +69,8 @@
   function syncMotion(){
     scheduleRotation();
     var covered=!!homeCovered();
+    if(!covered)showHomeUpdate();
+    else document.querySelector(".homeUpdate")?.remove();
     newsBox.style.display=fx.style.display=covered?"none":"";
     // A full page hides Home completely, so nothing underneath takes part in drawing.
     var page=paperOpen||weatherOpen||thingsOpen||mode;
@@ -72,7 +79,7 @@
       if(covered&&tickerMotion.playState==="running")tickerMotion.pause();
       else if(!covered&&tickerMotion.playState==="paused")tickerMotion.play();
     }else if(!covered&&tickerStart)tickerStart();
-    var sleeping=videoWindowOpen||document.hidden||state.controlsOpen||state.view!=="home"||simOpen||paperOpen||!!mode||thingsOpen||weatherOpen;
+    var sleeping=covered;
     fx.classList.toggle("sleeping",sleeping);
     if(sleeping){cancelAnimationFrame(artFrame);clearTimeout(artDelay);artFrame=0;}
     else if(activeArt&&!artFrame)displayArt({live:true,id:activeArt});
@@ -88,7 +95,23 @@
   });
   var tickerSignature="";
   function rotateNews(){showNews();}
+  // Bound simultaneous feed downloads and parsing, including overlapping refreshes.
+  var newsActive=0,newsWaiters=[];
+  async function loadPublisher(source,gen){
+    if(newsActive>=5)await new Promise(resolve=>newsWaiters.push(resolve));
+    else newsActive++;
+    try{
+      if(gen!==newsGen||document.hidden)throw Error("Refresh cancelled");
+      var items=await readFeed(source.url),now=Date.now();
+      if(gen!==newsGen)throw Error("Refresh cancelled");
+      return items.filter(it=>now-it.time<86400000).map(it=>articleData(it,source));
+    }finally{
+      if(newsWaiters.length)newsWaiters.shift()();
+      else newsActive--;
+    }
+  }
   async function updateNews(forPaper){
+    if(document.hidden)return;
     var gen=++newsGen,keys=prefs.sections.slice();
     rotateNews();
     if(prefs.news===3&&!forPaper&&!paperOpen){pendingNews=false;return;}
@@ -104,9 +127,7 @@
     var misses=[];
     await Promise.all(keys.map(async function(k){
       try{
-        var lists=await Promise.allSettled(sources[k].list.map(async function(source){
-          return (await readFeed(source.url)).filter(function(it){return Date.now()-it.time<86400000;}).map(function(it){return articleData(it,source);});
-        }));
+        var lists=await Promise.allSettled(sources[k].list.map(source=>loadPublisher(source,gen)));
         if(gen!==newsGen)return;
         lists=lists.filter(function(r){return r.status==="fulfilled";}).map(function(r){return r.value;});
         if(!lists.length)throw Error();
@@ -131,5 +152,16 @@
     if(state.controlsOpen&&group===1){notice=misses.length?"Unavailable · "+misses.map(function(k){return sources[k].label;}).join(", "):"Headlines updated";renderControls();}
   }
 
-  onLater(function(){updateNews();setInterval(function(){if(!document.hidden&&!resting)updateNews();},300000);});
-  document.addEventListener("visibilitychange",function(){if(!document.hidden&&Date.now()-newsAt>=300000)updateNews();});
+  var newsTimer;
+  function scheduleNews(){
+    clearTimeout(newsTimer);
+    if(document.hidden){
+      if(pendingNews){++newsGen;pendingNews=false;newsAt=0;}
+      return;
+    }
+    var delay=300000-(Date.now()-newsAt);
+    if(delay<=0&&!resting&&!pendingNews){updateNews();delay=300000;}
+    newsTimer=setTimeout(scheduleNews,delay<=0?30000:Math.min(delay,300000));
+  }
+  onLater(scheduleNews);
+  document.addEventListener("visibilitychange",scheduleNews);

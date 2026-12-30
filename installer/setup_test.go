@@ -17,6 +17,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -354,7 +355,9 @@ func TestRootedTV(t *testing.T) {
 	open, _ := net.Listen("tcp", "127.0.0.1:0")
 	defer open.Close()
 	go (&fakeTV{got: map[string][]byte{}}).serve(open)
+	var reads atomic.Int32
 	web := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		reads.Add(1)
 		switch {
 		case strings.HasSuffix(r.URL.Path, appID):
 			fmt.Fprint(w, `{"id":"ClnHome001.Launcher","version":"1.0.9"}`)
@@ -387,8 +390,12 @@ func TestRootedTV(t *testing.T) {
 	if _, err := s.connect("127.0.0.1"); err == nil || !strings.Contains(err.Error(), "Allow SDB from the local network") || strings.Contains(err.Error(), "Set its Host PC IP") {
 		t.Fatal(err)
 	}
+	reads.Store(0)
 	if got := s.probe()[tvID(testDUID)]; !got.On || got.Port != 0 || !strings.Contains(got.Help, "Vetro's dashboard") {
 		t.Fatalf("%+v", got)
+	}
+	if n := reads.Load(); n != 2 {
+		t.Fatalf("blocked TV probe made %d HTTP requests, expected one status and one dashboard request", n)
 	}
 	if _, err := s.connect(fmt.Sprintf("127.0.0.1:%d", port(open))); err != nil {
 		t.Fatal("own port", err)

@@ -17,27 +17,44 @@
   }
   document.addEventListener("visibilitychange",function(){if(document.hidden)closeVideoWindow();});
   window.addEventListener("pagehide",closeVideoWindow);
-  function switchSource(name) {
-    if(!hasTizen()){toast(name.replace("HDMI","HDMI "));return;}
-    if(sourceBusy||videoWindowOpen)return;
-    var port=Number(name.replace(/\D/g,""));
-    if(!port||!tizen.tvwindow||!tizen.systeminfo){fallbackSource(name);return;}
-    var gen=++videoGeneration,round=0,win=tizen.tvwindow;
+  // Ask the native TV viewer to switch the physical port. No device or signal
+  // has to be present for a user to select that port. The target and source IDs
+  // follow Samsung's viewer convention, as used in Vetro's SourceSwitch.cs.
+  function requestHDMI(port,accepted,failed){
+    var id=String(12+port),ext="png";
+    try{
+      if(parseFloat(tizen.systeminfo.getCapability("http://tizen.org/feature/platform.version"))>=9)ext="webp";
+    }catch(e){}
+    var art="/usr/apps/com.samsung.tv.theme-resource/shared/res/org.tizen.menu/Settings_Popup/device_icon/r_icon_device_s_hdmi"+port+"."+ext;
+    var fields={change_source:id,sourceType:id,sourceName:"HDMI "+port,sourceIcon:art,mbrIndex:"-2"};
+    var data=Object.keys(fields).map(k=>new tizen.ApplicationControlData(k,[fields[k]]));
+    var cmd=new tizen.ApplicationControl("http://tizen.org/appcontrol/operation/default",null,null,null,data);
+    tizen.application.launchAppControl(cmd,"org.tizen.tv-viewer",accepted,failed);
+  }
+
+  function switchSource(name,preview) {
+    var port=Number(String(name).replace(/^HDMI\s*/i,""));
+    if(!Number.isInteger(port)||port<1||port>4||sourceBusy||videoWindowOpen)return;
+    if(!hasTizen()){toast("HDMI "+port);return;}
+    var gen=++videoGeneration,round=0,win=tizen.tvwindow,usingWindow=false;
     sourceBusy=true;
     function valid(){return gen===videoGeneration&&!document.hidden;}
-    function fallback(){
+    function fail(){
       if(!valid())return;
-      closeVideoWindow();fallbackSource(name);
+      closeVideoWindow();
+      toast("The TV could not select HDMI "+port+". Check the port in Settings → Console.");
+    }
+    function handOff(){
+      if(!valid())return;
+      try{tizen.application.getCurrentApplication().hide();closeVideoWindow();}
+      catch(e){fail();}
+    }
+    function current(){
+      try{return hdmiNumber(win.getSource("MAIN"))===port;}catch(e){return false;}
     }
     function selected(){
       if(!valid())return;
-      if(!prefs.hdmiInside){
-        try{
-          tizen.application.getCurrentApplication().hide();
-          closeVideoWindow();
-        }catch(e){fallback();}
-        return;
-      }
+      if(!preview){handOff();return;}
       videoWindowOpen=true;syncMotion();
       try{
         win.show(function(){
@@ -46,45 +63,45 @@
             return;
           }
           clearTimeout(videoTimeout);sourceBusy=false;
-        },fallback,["0%","0%","100%","100%"],"MAIN","FRONT");
-      }catch(e){fallback();}
+        },fail,["0%","0%","100%","100%"],"MAIN","FRONT");
+      }catch(e){fail();}
     }
     function retry(){
       if(!valid())return;
-      if(round>=3){fallback();return;}
-      sourceRetry=setTimeout(resolve,round*400);
+      if(!preview&&current()){handOff();return;}
+      if(round>=2){fail();return;}
+      sourceRetry=setTimeout(resolve,450);
     }
     function resolve(){
       if(!valid())return;
       round++;
-      try{
-        tizen.systeminfo.getPropertyValue("VIDEOSOURCE",function(info){
-          if(!valid())return;
-          var match=function(s){return hdmiNumber(s)===port;};
-          var source=(info.connected||[]).find(match);
-          if(!source&&round===3)source=(state.videoSources||[]).find(match);
-          if(!source){retry();return;}
-          try{win.setSource(source,selected,retry);}catch(e){retry();}
-        },retry);
-      }catch(e){retry();}
+      function use(info){
+        if(!valid())return;
+        var match=s=>s&&hdmiNumber(s)===port;
+        var src=Array.from(info?.connected||[]).find(match)||
+          Array.from(info?.disconnected||[]).find(match)||(state.videoSources||[]).find(match);
+        // A few firmwares return an empty inventory until a source wakes.
+        if(!src)src={type:"HDMI",number:port,signal:null};
+        try{win.setSource(src,selected,retry,"MAIN");}catch(e){retry();}
+      }
+      try{tizen.systeminfo.getPropertyValue("VIDEOSOURCE",use,()=>use(null));}
+      catch(e){use(null);}
     }
-    videoTimeout=setTimeout(fallback,8500);resolve();
-  }
-  function fallbackSource(name){
-    try {
-      var data = [
-        new window.tizen.ApplicationControlData("source", [name]),
-        new window.tizen.ApplicationControlData("input", [name])
-      ];
-      var control = new window.tizen.ApplicationControl(
-        "http://tizen.org/appcontrol/operation/default", null, null, null, data);
-      window.tizen.application.launchAppControl(control, SOURCE_APP,
-        function () { toast("Switching to " + name); },
-        function () { launch({ id: SOURCE_APP, name: "Sources" }); });
-    } catch (e) {
-      launch({ id: SOURCE_APP, name: "Sources" });
+    function useWindow(){
+      if(!valid()||usingWindow)return;
+      usingWindow=true;clearTimeout(sourceRetry);
+      if(!preview&&current()){handOff();return;}
+      if(!win||!win.setSource){fail();return;}
+      resolve();
     }
+    videoTimeout=setTimeout(fail,6000);
+    if(preview){useWindow();return;}
+    // An accepted launch can still be ignored by the firmware. Only retry
+    // while Clean Home remains in front. Visibility changes cancel all timers.
+    sourceRetry=setTimeout(useWindow,1700);
+    try{requestHDMI(port,function(){},useWindow);}catch(e){useWindow();}
   }
+
 
   function activate() {
     if(state.zone==="widget"&&state.view==="home"){openWidget(editWidgetFocus);return;}
@@ -185,9 +202,15 @@
       } else {
         return;
       }
-      store.dock = state.dock.map(function (a) { return a.id; });
-      saveStore();
-      renderDock();
+      // Move only the two existing nodes. Persist once, when OK commits.
+      var first=key===37?state.dockIndex:state.dockIndex-1;
+      var tiles=el.dock.children;
+      el.dock.insertBefore(tiles[first+1],tiles[first]);
+      for(var j=first;j<=first+1;j++){
+        tiles[j].dataset.index=j;
+        dockLabels[j]=labelFor(state.dock[j]);
+        if(state.titleKey==="dock")setText(el.titleStack.children[j],dockLabels[j]);
+      }
       paintFocus();
       return;
     }
@@ -254,6 +277,7 @@
     if (state.reordering) return;
     state.reordering = true;
     state.reorderOriginal = store.dock.slice();
+    state.reorderIndex=state.dockIndex;
     paintFocus();
   }
 
@@ -269,6 +293,7 @@
     if (!state.reordering) return;
     state.reordering = false;
     if (state.reorderOriginal) {
+      state.dockIndex=state.reorderIndex;
       store.dock = state.reorderOriginal.slice();
       state.dock = resolveDock(state.apps, store.dock);
       renderDock();
@@ -289,6 +314,9 @@
   });
   function remoteHome(){
     closeVideoWindow();
+    if(tokenDialog)tokenDialog.querySelector('button[type="button"]')?.click();
+    stPressed=false;clearTimeout(stHold);
+    downHeld=gridOpening=false;
     clearTimeout(state.holdTimer);
     state.holdFired=false;state.suppressActivate=false;
     
@@ -312,11 +340,14 @@
     if(!document.hidden&&!netflixWaiting())remoteHome();
   }
   document.addEventListener("visibilitychange",returnToLauncher);
-  window.addEventListener("appcontrol",function(){if(videoWindowOpen||sourceBusy)returnToLauncher();});
+  window.addEventListener("appcontrol",function(){if(!document.hidden)remoteHome();});
   window.addEventListener("pageshow",function(e){if(e.persisted)returnToLauncher();});
   function onKeyDown(event) {
+    if(event.keyCode===10072||event.key==="Home"||event.key==="XF86Home"){
+      event.preventDefault();if(!event.repeat)remoteHome();return;
+    }
     if(videoWindowOpen||sourceBusy){
-      if(event.keyCode===10009||event.keyCode===10072||event.key==="Home"||event.keyCode===27||event.key==="Backspace"||event.key==="Escape"){
+      if(event.keyCode===10009||event.keyCode===27||event.key==="Backspace"||event.key==="Escape"){
         event.preventDefault();closeVideoWindow();paintFocus();
       }
       return;
@@ -375,15 +406,6 @@
       if(!event.repeat||key!==13)settingsKey(key);
       event.preventDefault();return;
     }
-
-    // Remote transport keys work while the launcher is on screen.
-    if (key === 10252 || key === 415 || key === 19 || key === 178) {
-      spotifyControl("toggle");
-      event.preventDefault();
-      return;
-    }
-    if (key === 10233 || key === 417) { spotifyControl("next"); event.preventDefault(); return; }
-    if (key === 10232 || key === 412) { spotifyControl("previous"); event.preventDefault(); return; }
 
     if (key === 13) {
       event.preventDefault();

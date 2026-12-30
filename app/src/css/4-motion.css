@@ -42,8 +42,8 @@
   .skel,.wait:after,#stage>[id]:not([hidden]),#controls-list{animation:none!important}
 }
 
-/* What the remote moves is its own layer: the picture slides or grows without being drawn again. */
-#stage #tray .dock .tile,#stage.library #grid .tile .art{will-change:transform}
+/* Keep the small dock ready, but do not reserve a GPU layer for every installed app. */
+#stage #tray .dock .tile,#stage.library #grid .tile.focus .art{will-change:transform}
 #stage #tray .dock .tile.focus{box-shadow:0 0 0 3px #10192a,0 0 0 8px var(--accent)}
 #stage.library #grid .tile.focus .art{box-shadow:0 0 0 4px #091425,0 0 0 9px var(--accent)}
 #stage #grid .name,#stage #tray .name{will-change:auto}

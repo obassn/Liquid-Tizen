@@ -82,6 +82,11 @@
     artFrame=0;if(!activeArt||paperOpen||mode||document.hidden)return;
     var drawn=0,late=0;
     function frame(ms){
+      // Keep the last complete frame while the user is moving focus.
+      if(lastDraw>=0&&!fullEffects()&&Date.now()-lastInputAt<450){
+        artDelay=setTimeout(function(){artFrame=requestAnimationFrame(frame);},460);
+        return;
+      }
       if(!document.hidden&&ms-lastDraw>=82){paintArt(liveCanvas,activeArt,ms/1000);lastDraw=ms;}
       // Watch the first frames: if the TV misses its deadlines, keep a still picture instead.
       if(drawn<10&&!artFrozen&&!fullEffects())requestAnimationFrame(function(a){requestAnimationFrame(function(b){

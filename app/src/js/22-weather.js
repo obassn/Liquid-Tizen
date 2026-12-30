@@ -148,14 +148,31 @@
     if(arrow)weatherKey(+arrow.dataset.hour);
   });
   function weatherSlot(){return "wx "+prefs.lat+" "+prefs.lon+" "+prefs.weatherModel;}
-  function loadWeather(plain){
+  var weatherTimer,weatherAttempt=0;
+  function scheduleWeather(){
+    clearTimeout(weatherTimer);
+    if(document.hidden)return;
+    var now=Date.now(),delay=Math.max(weatherTime+900000,weatherAttempt+60000)-now;
+    if(delay<=0&&!busy){
+      loadWeather(false,true);
+      delay=(weatherTime||weatherAttempt)+900000-now;
+    }
+    weatherTimer=setTimeout(scheduleWeather,Math.min(900000,Math.max(60000,delay)));
+  }
+  function loadWeather(plain,automatic){
     if(busy)return;
     if(prefs.lat==null){weatherPaint("Choose a location in Settings.");return;}
-    var generation=++wxGen;busy=true;
-    if(!latest)try{
-      var saved=JSON.parse(localStorage.getItem(weatherSlot()));
-      if(saved && Date.now()-saved.t<10800000 && saved.data.current.time.slice(0,10)===new Date().toLocaleDateString("sv-SE"))latest=saved.data;
-    }catch(e){}
+    var generation=++wxGen;busy=true;weatherAttempt=Date.now();
+    if(!latest){
+      weatherTime=0;
+      try{
+        var saved=JSON.parse(localStorage.getItem(weatherSlot()));
+        if(saved&&saved.t<=weatherAttempt&&weatherAttempt-saved.t<10800000&&saved.data.current.time.slice(0,10)===new Date().toLocaleDateString("sv-SE")){
+          latest=saved.data;weatherTime=saved.t;
+        }
+      }catch(e){}
+      if(automatic&&latest&&weatherAttempt-weatherTime<900000){busy=false;weatherPaint("");return;}
+    }
     weatherPaint("Refreshing…");
     var req=new XMLHttpRequest();
     function fail(){if(generation!==wxGen)return;
@@ -173,9 +190,9 @@
       }catch(e){
         // Not every service covers every place. The automatic choice does.
         if(prefs.weatherModel&&plain!==true){busy=false;loadWeather(true);return;}
-        latest=null;fail();
+        fail();
       }
     };
     try{req.onloadend=function(){if(state.controlsOpen)renderControls();};req.open("GET",urlWeather.replace("{lat}",prefs.lat).replace("{lon}",prefs.lon)+(prefs.weatherModel&&plain!==true?"&models="+prefs.weatherModel:""));req.timeout=12000;req.send();}catch(e){fail();}
   }
-  document.addEventListener("visibilitychange",function(){if(!document.hidden && Date.now()-weatherTime>900000)loadWeather();});
+  document.addEventListener("visibilitychange",scheduleWeather);

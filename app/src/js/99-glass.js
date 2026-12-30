@@ -4,17 +4,40 @@
   var stage=document.getElementById("stage"),host=document.getElementById("lenses");
   var surfaces=Array.from(document.querySelectorAll("#utils,#tray .dock"));
   var small=null,smallKey="",drawn="",timer=0,job=0,next=null;
-  // Shrinking happens off the main thread.
+  var pending=null,incoming=null;
+  // A resize or resume can request the same photo while its decode is still running.
+  async function decode(img,key){
+    var opts={resizeWidth:480,resizeHeight:270,resizeQuality:"medium"},source=img;
+    if(/^(blob|data):/.test(key))try{source=await(await fetch(key)).blob();}catch(e){}
+    if(img.src!==key)return null;
+    try{return await createImageBitmap(source,opts);}
+    catch(e){
+      if(source===img||img.src!==key)throw e;
+      return createImageBitmap(img,opts);
+    }
+  }
   async function shrink(img){
     var key=img.src;
-    if(small&&smallKey===key)return small;
-    var opts={resizeWidth:480,resizeHeight:270,resizeQuality:"medium"},source=img;
-    // Only a file is decoded away from the main thread; a picture element is not.
-    if(/^(blob|data):/.test(key))try{source=await(await fetch(key)).blob();}catch(e){}
-    var bitmap=await createImageBitmap(source,opts).catch(function(){return createImageBitmap(img,opts);});
-    if(small)small.close();
-    small=bitmap;smallKey=key;
-    return bitmap;
+    if(small&&smallKey===key){pending=null;return small;}
+    if(pending&&pending.key===key)return pending.task;
+    var request=pending={key:key};
+    request.task=decode(img,key).then(function(bitmap){
+      // A late decode must never close or replace the current wallpaper.
+      if(pending!==request||img.src!==key||visiblePhoto()!==img){
+        if(bitmap)bitmap.close();
+        return null;
+      }
+      if(!bitmap)return null;
+      if(small)small.close();
+      small=bitmap;smallKey=key;
+      return bitmap;
+    });
+    try{return await request.task;}
+    finally{if(pending===request)pending=null;}
+  }
+  function visiblePhoto(){
+    // Both photos have .on during the fade. Their DOM order alternates.
+    return incoming&&incoming.isConnected&&incoming.classList.contains("on")?incoming:document.querySelector(".wallpaper-still.on");
   }
   function boxes(){
     var base=stage.getBoundingClientRect(),scale=1920/base.width;
@@ -50,7 +73,8 @@
   }
   // A strongly blurred piece of the wallpaper for a window that covers it.
   window.glassPane=function(box){
-    var photo=document.querySelector(".wallpaper-still.on")?small:document.getElementById("landscape");
+    var img=visiblePhoto();
+    var photo=img?(img.src===smallKey?small:null):document.getElementById("landscape");
     if(!photo||photo.hidden||!photo.width)return null;
     var c=document.createElement("canvas"),w=c.width=Math.round(box.w/8),h=c.height=Math.round(box.h/8),k=photo.width/1920;
     var g=c.getContext("2d");
@@ -60,34 +84,42 @@
   };
   function blocked(){return document.hidden||stage.classList.contains("library")||stage.classList.contains("gallery")||stage.classList.contains("resting")||stage.classList.contains("waking");}
   function show(layer){
+    if(!layer&&!host.firstChild)return;
     host.replaceChildren();
     if(layer)host.appendChild(layer);
     surfaces.forEach(function(node){if(layer)node.style.setProperty("--lens","none");else node.style.removeProperty("--lens");});
   }
-  async function build(img){
-    var photo=await shrink(img),rects=boxes(),layer=document.createElement("div");
+  async function build(img,mine,rects){
+    var photo=await shrink(img);
+    if(!photo||mine!==job||blocked()||img.src!==smallKey)return null;
+    var layer=document.createElement("div");
     rects.forEach(function(box){if(box.w>=60&&box.h>=40)layer.appendChild(lens(photo,box));});
     layer._key=img.src+JSON.stringify(rects);
     return layer;
   }
   async function draw(){
     if(blocked())return;
-    var mine=++job,img=document.querySelector(".wallpaper-still.on");
-    if(!img){drawn="";show(null);return;}
+    var mine=++job,img=visiblePhoto();
+    if(!img){
+      pending=incoming=null;
+      if(small)small.close();
+      small=null;smallKey=drawn="";show(null);return;
+    }
     if(!img.naturalWidth||next)return;
-    if(drawn===img.src+JSON.stringify(boxes()))return;
+    var rects=boxes();
+    if(drawn===img.src+JSON.stringify(rects))return;
     try{
-      var layer=await build(img);
-      if(mine!==job)return;
+      var layer=await build(img,mine,rects);
+      if(!layer||mine!==job)return;
       drawn=layer._key;show(layer);
-    }catch(e){drawn="";show(null);}
+    }catch(e){if(mine===job){drawn="";show(null);}}
   }
   function schedule(){job++;next=null;clearTimeout(timer);timer=setTimeout(draw,120);}
   // Used by the wallpaper change: prepare the new glass unseen, then fade it in with the photo.
   window.prepareGlass=async function(img){
-    var mine=++job;next=null;clearTimeout(timer);
+    var mine=++job;incoming=img;next=null;clearTimeout(timer);
     if(blocked())return;
-    try{var layer=await build(img);if(mine===job)next=layer;}catch(e){}
+    try{var layer=await build(img,mine,boxes());if(mine===job)next=layer;}catch(e){}
   };
   window.fadeGlass=function(timing){
     var layer=next;next=null;
@@ -106,7 +138,7 @@
   window.refreshGlass=schedule;
   // The wallpaper may have changed while the bars were away: do not bring back glass from the old one.
   window.dropGlass=function(){
-    var img=document.querySelector(".wallpaper-still.on");
+    var img=visiblePhoto();
     if(drawn&&(!img||drawn.indexOf(img.src+"[")!==0)){job++;next=null;drawn="";show(null);}
   };
   schedule();

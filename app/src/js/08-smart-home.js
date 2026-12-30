@@ -1,6 +1,6 @@
   // SmartThings: the devices, what can be changed on them, and how they are drawn.
   // The full page and the small window on Home share everything here.
-  var things=document.getElementById("things"),thingsOpen=false,devices=[],stScenes=[],stAt=0,stScenesAt=0,stBusy=false,stVersion=0,stMessage="",stEpoch=0,stPoll=0;
+  var things=document.getElementById("things"),thingsOpen=false,devices=[],stScenes=[],stAt=0,stScenesAt=0,stBusy=false,stMessage="",stEpoch=0,stPoll=0;
   var stRefreshAgain=false,stBack={},stErrorAt=0,stPending=new Set(),stQueue={},stTimers={};
   var stView={focus:"",detail:"",menu:"",moving:"",look:"",edit:false,build:"",room:"",sheet:null,shift:"",place:"",sure:false},stHold=0,stPressed=false;
   if(!Array.isArray(prefs.stOrder))prefs.stOrder=[];
@@ -23,8 +23,10 @@
   function control(d,type){return controlsOf(d).find(function(c){return c.type===type;});}
   function hasMore(d){return controlsOf(d).some(function(c){return c.type!=="power";});}
   function sortedDevices(hidden){
-    function rank(d){var i=prefs.stOrder.indexOf(d.id);return i<0?1000+devices.indexOf(d):i;}
-    return devices.filter(function(d){return (prefs.stHidden.includes(d.id)||prefs.homeOut.includes(d.id))===!!hidden;}).sort(function(a,b){return rank(a)-rank(b);});
+    var list=devices.filter(d=>(prefs.stHidden.includes(d.id)||prefs.homeOut.includes(d.id))===!!hidden);
+    if(!prefs.stOrder.length)return list;
+    var rank=new Map(prefs.stOrder.map((id,i)=>[id,i]));
+    return list.sort((a,b)=>(rank.get(a.id)??rank.size)-(rank.get(b.id)??rank.size));
   }
   function favorites(){
     var shown=sortedDevices();
@@ -38,6 +40,8 @@
     if(prefs.stFav.length>6)stMessage="The window on Home shows the first six favourites.";
     savePrefs();
   }
+  // Keep the confirmed status independent from in-progress slider and toggle edits.
+  function editableDevice(d){return {...d,controls:d.controls.map(c=>({...c}))};}
   function applyLocal(d,type,value){
     var c=control(d,type);if(!c)return;
     if(type==="color"){c.hue=value.hue;c.saturation=value.saturation;d.tone="color";}
@@ -49,23 +53,33 @@
   // Show the change at once, then send it. While a key is held, only the last value goes out.
   function stSet(id,type,value,wait){
     var d=device(id);if(!d||!control(d,type))return;
-    if(!stBack[id])stBack[id]=JSON.stringify(d);
+    if(!stBack[id]){stBack[id]=editableDevice(d);stEpoch++;}
     applyLocal(d,type,value);
     (stQueue[id]=stQueue[id]||{})[type]=value;
-    clearTimeout(stTimers[id]);stTimers[id]=setTimeout(function(){stFlush(id);},wait||0);
+    clearTimeout(stTimers[id]);
+    if(!wait&&!stPending.has(id)){stFlush(id);return;}
+    var owner=CONFIG.smartthings;
+    stTimers[id]=setTimeout(function(){
+      if(owner===CONFIG.smartthings)stFlush(id);
+      else if(!stPending.has(id)){
+        delete stTimers[id];delete stBack[id];delete stQueue[id];
+        if(stRefreshAgain){stRefreshAgain=false;syncThings(false);}
+      }
+    },wait||0);
     paintHome();
   }
   async function stFlush(id){
     var queue=stQueue[id],type=queue&&Object.keys(queue)[0];
     if(!type||stPending.has(id))return;
-    var value=queue[type];delete queue[type];
+    var account=CONFIG.smartthings,value=queue[type];delete queue[type];
     stPending.add(id);stEpoch++;stMessage="";paintHome();
     try{
       var result=await talk(type==="power"||type==="level"?{id:id,op:value}:{id:id,op:"set",control:type,value:value});
-      if(result.error)throw {text:result.error};
-      var actual=result.device;
-      if(!actual||actual.id!==id)throw {};
-      var old=device(id);actual.tone=old&&old.tone;stBack[id]=JSON.stringify(actual);
+      if(account!==CONFIG.smartthings)return;
+      if(result.error)throw {text:result.error,device:result.device,code:result.code};
+      if(!result.device||result.device.id!==id)throw {};
+      var actual=editableDevice(result.device),old=device(id);
+      actual.tone=old&&old.tone;stBack[id]=editableDevice(actual);
       devices=devices.map(function(x){return x.id===id?actual:x;});
       Object.keys(queue).forEach(function(t){applyLocal(actual,t,queue[t]);});
       stAt=Date.now();
@@ -73,17 +87,20 @@
     }catch(e){
       stMessage=e&&e.text||"The device did not confirm this change.";
       stQueue[id]={};clearTimeout(stTimers[id]);stErrorAt=Date.now();
-      if(stBack[id]){var before=JSON.parse(stBack[id]);devices=devices.map(function(x){return x.id===id?before:x;});}
-      setTimeout(function(){syncThings(true);},300);
+      var before=e?.device?.id===id?editableDevice(e.device):stBack[id];
+      if(before)devices=devices.map(x=>x.id===id?before:x);
+      if(![401,403,429].includes(e?.code))setTimeout(function(){syncThings(true);},300);
     }finally{
       stPending.delete(id);
-      if(!Object.keys(stQueue[id]||{}).length)delete stBack[id];
+      if(account!==CONFIG.smartthings||!Object.keys(stQueue[id]||{}).length){
+        clearTimeout(stTimers[id]);delete stTimers[id];delete stBack[id];delete stQueue[id];
+      }
       paintHome();
       if(Object.keys(stQueue[id]||{}).length)stFlush(id);else if(stRefreshAgain&&!stPending.size&&!stBusy){stRefreshAgain=false;syncThings(false);}paintSim();
     }
   }
   async function syncThings(quiet){
-    if(stBusy||stPending.size){if(!quiet)stRefreshAgain=true;return;}
+    if(stBusy||stPending.size||Object.keys(stBack).length){if(!quiet)stRefreshAgain=true;return;}
     var epoch=stEpoch;stBusy=true;
     if(!quiet){stState.roomsAt=stScenesAt=0;stMessage="";paintHome();}
     try{
@@ -92,8 +109,7 @@
       if(result.error)throw {text:result.error};
       if(!Array.isArray(result.devices))throw {};
       var tones={};devices.forEach(function(d){tones[d.id]=d.tone;});
-      stVersion=result.version||1;
-      devices=JSON.parse(JSON.stringify(result.devices));
+      devices=result.devices.map(editableDevice);
       const ids=new Set(devices.map(d=>d.id));
       for(const field of ["stFav","stOrder","stHidden","homeOut"])if(Array.isArray(prefs[field]))prefs[field]=prefs[field].filter(id=>ids.has(id));
       for(const field of ["stPlace","stLook"])for(const id of Object.keys(prefs[field]||{}))if(!ids.has(id))delete prefs[field][id];
@@ -107,14 +123,14 @@
         stScenesAt=Date.now();
         talk({op:"scenes"}).then(function(x){if(epoch===stEpoch&&Array.isArray(x.scenes)){stScenes=x.scenes;paintHome();}}).catch(function(){});
       }
-    }catch(e){if(epoch===stEpoch&&(!quiet||!devices.length))stMessage=e&&e.text||"Could not refresh SmartThings. Check the TV connection.";}
+    }catch(e){if(epoch===stEpoch)stMessage=e&&e.text||"Could not refresh devices. Check the TV connection.";}
     finally{stBusy=false;paintHome();paintSim();if(stRefreshAgain&&!stPending.size){stRefreshAgain=false;syncThings(false);}}
   }
-  onReady(function(){if(hasTizen()&&CONFIG.smartthings?.token)setTimeout(function(){if(!thingsOpen&&!document.hidden)syncThings(true);},4500);});
+  onReady(function(){if(hasTizen()&&CONFIG.smartthings?.token)setTimeout(function(){if(!thingsOpen&&!document.hidden&&Date.now()-stAt>12000)syncThings(true);},4500);});
   function watchThings(on){
     clearInterval(stPoll);
     if(!on)return;
-    syncThings(false);
+    if(!stBusy&&(!devices.length||Date.now()-stAt>3000))syncThings(false);
     stPoll=setInterval(function(){
       if(!thingsOpen&&quick!=="things"){clearInterval(stPoll);return;}
       if(!document.hidden&&Date.now()-stAt>12000&&Date.now()-lastInputAt>3000)syncThings(true);
@@ -122,7 +138,7 @@
   }
   async function runScene(id){
     var scene=stScenes.find(function(s){return s.id===id;});if(!scene||stPending.has(id))return;
-    stPending.add(id);stMessage="Starting… · "+scene.name;paintHome();
+    stPending.add(id);stEpoch++;stMessage="Starting… · "+scene.name;paintHome();
     try{var x=await talk({op:"scene",id:id});stMessage=x.error||"Started · "+scene.name;}
     catch(e){stMessage="Could not reach SmartThings.";}
     stPending.delete(id);paintHome();
@@ -149,7 +165,7 @@
     return !d.state&&!!shade&&/open/i.test(shade.value);
   }
   function statusOf(d){
-    if(d.state==="Offline")return "Offline";
+    if(d.state==="Offline"||d.state==="Unavailable")return d.state;
     if(!controlsOf(d).length)return d.info||"No controls";
     var level=control(d,"level"),shade=control(d,"shade"),part=control(d,"shadeLevel"),cool=control(d,"cool"),volume=control(d,"volume");
     if(shade)return part?part.value+"% open":shade.value;
@@ -178,7 +194,7 @@
   }
   function detailView(d){
     var out='<div class="hDetailHead"><i>'+art(lookOf(d),shownOn(d),lampTint(d))+'</i><div><h2>'+safeText(d.name)+'</h2><small>'+
-      safeText([d.room,statusOf(d),d.info].filter(function(x,i,a){return x&&a.indexOf(x)===i;}).join("  ·  "))+'</small></div>'+
+      safeText(stMessage||(stPending.has(d.id)?"Applying… · ":"")+[d.room,statusOf(d),d.info].filter(function(x,i,a){return x&&a.indexOf(x)===i;}).join("  ·  "))+'</small></div>'+
       '<button class="hStar'+(isFavorite(d.id)?" chosen":"")+'" data-f="fav" aria-label="Favourite">'+glyph(starShape)+'</button></div>';
     controlsOf(d).forEach(function(c){
       if(c.type==="power")out+='<button class="hPower'+(c.value==="on"?" chosen":"")+'" data-f="power"><span>'+(c.value==="on"?"On":"Off")+'</span><s></s></button>';
@@ -410,32 +426,35 @@
       layer.querySelector(".hRow").scrollLeft=left;
       setFocus(things,stView,stView.focus);return;
     }
+    var d=device(stView.look||stView.detail),open=d?(stView.look?"look:":"detail:")+d.id:"";
+    // A held slider changes only this sheet. Rebuild the row when the sheet closes.
+    if(open&&sheet&&layer._open===open){
+      var part=stView.look?lookView(d):detailView(d);
+      if(layer._part!==part)sheet.innerHTML=layer._part=part;
+      sheet.scrollTop=top;setFocus(things,stView,stView.focus);return;
+    }
     houseElement();housePlan();
+    var starred=stView.edit?new Set(favorites().map(x=>x.id)):null;
     var shown=stView.moving?sortedDevices():pageDevices(),grouped=sortMode()==="room"&&!stView.edit,hidden=stView.edit?sortedDevices(true):[];
     var on=devices.filter(isOn).length,away=devices.filter(function(d){return d.state==="Offline";}).length;
     var note=stMessage||(stBusy?"Refreshing…":stAt?("Updated "+localClock.format(stAt)):"");
-    var out='<header><div><h1>'+(stView.edit?"Edit devices":"SmartThings")+'</h1><p>'+(stView.edit?"Move, hide or change a device":devices.length?"Devices · "+devices.length+"　 On · "+on+(away?"　 Offline · "+away:""):"")+'</p></div>'+
+    var out='<header><div><h1>'+(stView.edit?"Edit devices":CONFIG.smartthings?.provider==="ha"?"Home Assistant":"SmartThings")+'</h1><p>'+(stView.edit?"Move, hide or change a device":devices.length?"Devices · "+devices.length+"　 On · "+on+(away?"　 Offline · "+away:""):"")+'</p></div>'+
       '<nav>'+(stView.edit?"":'<button data-f="refresh">Refresh</button><button data-f="sort">Sort: '+sorts[sortMode()]+'</button>')+'<button data-f="edit" class="'+(stView.edit?"chosen":"")+'">'+(stView.edit?"Done":"Edit list")+'</button>'+(stView.edit?"":'<button data-f="build">Edit home</button><button data-f="app">Samsung app</button>')+'</nav></header>';
     if(stScenes.length&&!stView.edit)out+='<div class="hScenes">'+stScenes.slice(0,5).map(function(s){return '<button data-f="scene:'+safeText(s.id)+'">'+glyph('M8 5l11 7-11 7Z')+'<span>'+safeText(s.name)+'</span></button>';}).join("")+'</div>';
     out+='<div class="hRow">'+shown.map(function(d,i){
       var label=grouped?roomNameOf(d):"";
-      return (label&&(!i||label!==roomNameOf(shown[i-1]))?'<b>'+safeText(label)+'</b>':"")+deviceTile(d,(stView.moving===d.id?" moving":"")+(isFavorite(d.id)&&stView.edit?" starred":""));}).join("")+
+      return (label&&(!i||label!==roomNameOf(shown[i-1]))?'<b>'+safeText(label)+'</b>':"")+deviceTile(d,(stView.moving===d.id?" moving":"")+(starred&&starred.has(d.id)?" starred":""));}).join("")+
       (hidden.length?'<b>Hidden</b>'+hidden.map(function(d){return deviceTile(d," ghost");}).join(""):"")+
       (!devices.length?stBusy?skeleton("skelDevice",6):'<p class="hNone">No devices to show. Select Refresh to try again.</p>':"")+'</div>';
     out+='<footer><span>'+safeText(note)+'</span><span>'+(stView.moving?"← →　Move　　 OK　Drop here":stView.look?"OK　Choose　　 Back　Cancel":stView.detail?"← →　Change　　 Back　Close":stView.edit?"OK　Options　　 Back　Done":"OK　On / off　　 Hold OK　Colour and more　　 Back　Home")+'</span></footer>';
-    var d=device(stView.look||stView.detail),behind='<div class="hBase'+(d?" away":"")+'">'+out.replace(/data-f=/g,"data-g=")+'</div>';
+    var behind='<div class="hBase'+(d?" away":"")+'">'+out.replace(/data-f=/g,"data-g=")+'</div>';
     if(d)out=behind+'<aside class="hSheet hScroll">'+(stView.look?lookView(d):detailView(d))+'</aside>';
     else if(stView.menu&&device(stView.menu)){
       var m=stView.menu,isHidden=prefs.stHidden.includes(m)||prefs.homeOut.includes(m);
       out=behind+'<aside class="hMenu"><h2>'+safeText(device(m).name)+'</h2>'+(isHidden?"":'<button data-f="menu:move">Move</button><button data-f="menu:look">Change appliance</button><button data-f="menu:fav">'+(isFavorite(m)?"Remove from Home":"Show on Home")+'</button>')+'<button data-f="menu:hide">'+(isHidden?"Show again":"Hide")+'</button></aside>';
     }
-    var open=d?(stView.look?"look:":"detail:")+d.id:"";
-    if(open&&sheet&&layer._open===open){
-      var part=stView.look?lookView(d):detailView(d);
-      if(layer._part!==part)sheet.innerHTML=layer._part=part;
-      layer._html="";
-    }else if(layer._html!==out)layer.innerHTML=layer._html=out;
-    if(layer._open!==open){layer._open=open;layer._part="";}
+    if(layer._html!==out)layer.innerHTML=layer._html=out;
+    layer._open=open;layer._part="";
     sheet=layer.querySelector(".hSheet");if(sheet)sheet.scrollTop=top;
     kept=layer.querySelector(".hRow");kept.scrollLeft=left;
     setFocus(things,stView,stView.focus);
@@ -453,8 +472,8 @@
   function thingKey(k){if(!homeKey(k)&&k===10009)closeThings();}
   things.addEventListener("click",homeClick);
 
-  var groups=["Weather","News","Appearance","Inputs","Console","TV & network","Widgets","Wallpapers","Language & region"];
-  var groupIcons=["weather","news","theme","hdmi","ps5","gear","widgets","theme","globe"];
+  var groups=["Weather","News","Appearance","Inputs","Console","TV & network","Widgets","Wallpapers","Language & region","About"];
+  var groupIcons=["weather","news","theme","hdmi","ps5","gear","widgets","theme","globe","about"];
   var group=0, row=-1, notice="";
   var intervals=[0,5,10,15,20,30,60,120,300],rotationTimer=0,widgetHover=false;
   if(!intervals.includes(prefs.widgetSeconds))prefs.widgetSeconds=15;

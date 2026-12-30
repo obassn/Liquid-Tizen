@@ -74,7 +74,7 @@
 
   var utils=[
     {key:"all",label:"All apps"},{key:"stream",label:"Where to watch"},{key:"forecast",label:"Weather"},{key:"news",label:"News"},
-    {key:"widgets",label:"Widgets"},{key:"audio",label:"Devices"},{key:"devices",label:"SmartThings"},{key:"edit",label:"Edit Home"},{key:"controls",label:"Settings"}
+    {key:"widgets",label:"Widgets"},{key:"audio",label:"Control Center"},{key:"devices",label:CONFIG.smartthings?.provider==="ha"?"Home Assistant":"SmartThings"},{key:"edit",label:"Edit Home"},{key:"controls",label:"Settings"}
   ];
   var CONTROLS = [
     { key: "tv", label: "TV", sub: "Tuner", icon: "icons/tv.svg" },
@@ -106,7 +106,7 @@
   if(!Array.isArray(prefs.favoriteIds))prefs.favoriteIds=[];
   try{
     var overrideToken=JSON.parse(localStorage.getItem("tv-st-token")||"null");
-    if(overrideToken&&overrideToken.stamp===(CONFIG.stamp||"")&&overrideToken.token)CONFIG.smartthings={token:overrideToken.token};
+    if(!CONFIG.smartthings?.provider&&overrideToken&&overrideToken.stamp===(CONFIG.stamp||"")&&overrideToken.token)CONFIG.smartthings={token:overrideToken.token};
   }catch(e){}
   if(!Array.isArray(prefs.wallSources))prefs.wallSources=raw(["Favorites"]);
   if(!wpIntervals.includes(prefs.wallMinutes))prefs.wallMinutes=15;

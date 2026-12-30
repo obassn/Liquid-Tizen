@@ -4,6 +4,7 @@ package main
 import (
 	"archive/zip"
 	"bytes"
+	"context"
 	"crypto/rand"
 	"crypto/sha256"
 	"embed"
@@ -71,6 +72,9 @@ type choices struct {
 	NewsCustom   []feed    `json:"newsCustom"`
 	SpotifyID    string    `json:"spotifyId"`
 	Bridge       bool      `json:"bridge"`
+	Provider     string    `json:"provider,omitempty"`
+	HARef        string    `json:"haRef,omitempty"`
+	HAOrigin     string    `json:"haOrigin,omitempty"`
 	SmartToken   string    `json:"smartToken"` // SmartThings Personal Access Token, for direct control with no bridge
 }
 
@@ -108,16 +112,17 @@ type server struct {
 	listening     bool
 	stopListening func()
 	sync.Mutex
-	pick    choices
-	keep    secrets
-	tv      tvInfo
-	job     job
-	token   string
-	lastUse time.Time
-	stop    func() // running Samsung sign-in
-	tvs     []installed
-	app     *appPackage    // the .wgt picked under "Install another app"
-	ports   map[string]int // the port that answered last, by address
+	pick          choices
+	keep          secrets
+	tv            tvInfo
+	job           job
+	token         string
+	lastUse       time.Time
+	stop          func() // running Samsung sign-in
+	cancelSpotify func()
+	tvs           []installed
+	app           *appPackage    // the .wgt picked under "Install another app"
+	ports         map[string]int // the port that answered last, by address
 }
 
 func dataFolder() string {
@@ -261,8 +266,22 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 		s.Unlock()
 	case "samsung":
 		err = s.startSamsung()
+	case "home-assistant":
+		if r.Method != "POST" {
+			http.Error(w, "POST required", 405)
+			return
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), 5*time.Minute)
+		defer cancel()
+		out, err = connectHA(ctx, in.Query, openBrowser, &http.Client{Timeout: 15 * time.Second})
 	case "spotify":
-		err = s.startSpotify(strings.TrimSpace(in.Client))
+		err = s.startSpotify(strings.TrimSpace(in.Client), openBrowser, 10*time.Minute)
+	case "spotify-cancel":
+		s.Lock()
+		if r.Method == "POST" && s.cancelSpotify != nil {
+			s.cancelSpotify()
+		}
+		s.Unlock()
 	case "bridge":
 		out, err = s.prepareBridge()
 	case "install":
@@ -352,7 +371,7 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 		out = s.probe()
 	case "link":
 		if strings.HasPrefix(in.Query, "https://") || localPage.MatchString(in.Query) {
-			openBrowser(in.Query)
+			err = openBrowser(in.Query)
 		}
 	case "quit":
 		go func() { time.Sleep(300 * time.Millisecond); os.Exit(0) }()
@@ -392,7 +411,7 @@ func (s *server) state() (any, error) {
 		publicTVs[i].DeviceKey = ""
 	}
 	return map[string]any{"pick": s.pick, "sources": sources, "options": options, "icons": icons, "computer": localAddresses(),
-		"spotify": s.keep.SpotifyRefresh != "", "version": Version, "appVersion": AppVersion, "repo": Repo, "tvs": publicTVs}, nil
+		"spotify": s.keep.SpotifyRefresh != "", "spotifyClient": s.keep.SpotifyClient, "spotifyRedirect": spotifyRedirect, "version": Version, "appVersion": AppVersion, "repo": Repo, "tvs": publicTVs}, nil
 }
 
 // ---- finding the TV
@@ -754,7 +773,16 @@ func personalise(app map[string][]byte, p choices, k secrets, computer string) (
 	if err := addPictures(app, config, p.Pictures); err != nil {
 		return "", err
 	}
-	if p.SmartToken != "" {
+	if p.Provider == "ha" {
+		connection, e := haConfig(p.HARef)
+		if e != nil {
+			return "", e
+		}
+		if connection["origin"] != p.HAOrigin {
+			return "", errors.New("Sign in again after changing the Home Assistant address.")
+		}
+		config["smartthings"] = connection
+	} else if (p.Provider == "" || p.Provider == "st") && p.SmartToken != "" {
 		config["smartthings"] = map[string]string{"token": strings.TrimSpace(p.SmartToken)}
 	}
 	// The TV takes these choices over its own settings only when the stamp is new. An update with the
@@ -838,13 +866,19 @@ func (s *server) installOn(tv tvInfo, p choices, report func(int, string)) (stri
 
 // ---- windows
 
-func openBrowser(address string) {
+func openBrowser(address string) error {
+	var cmd *exec.Cmd
 	switch runtime.GOOS {
 	case "windows":
-		exec.Command("rundll32", "url.dll,FileProtocolHandler", address).Start()
+		cmd = exec.Command("rundll32", "url.dll,FileProtocolHandler", address)
 	case "darwin":
-		exec.Command("open", address).Start()
+		cmd = exec.Command("open", address)
 	default:
-		exec.Command("xdg-open", address).Start()
+		cmd = exec.Command("xdg-open", address)
 	}
+	if err := cmd.Start(); err != nil {
+		return errors.New("Could not open the default browser. Check your browser settings and try again.")
+	}
+	go cmd.Wait()
+	return nil
 }

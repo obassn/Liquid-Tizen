@@ -14,10 +14,41 @@ const glyphs={
 };
 function icon(k){return '<svg class="symbol" viewBox="0 0 24 24" aria-hidden="true"><path d="'+glyphs[k]+'"/></svg>'}
 const sections={tv:"Overview",guide:"Home & startup",remote:"Remote buttons",privacy:"Privacy",system:"System",debloat:"Debloat",apps:"Install app"};
+const managePages=[
+ ["guide","Home & startup","Home button, power on and resume"],
+ ["remote","Remote buttons","Listen for a button and assign an app"],
+ ["photos","Backgrounds","Add photos and rotate them on TV"],
+ ["edit","Name & icon","Customize the launcher"],
+ ["extras","Connections","SmartThings and Spotify"]
+];
+
+function addOverviewBack(t,key){
+ const row=document.createElement("div");
+ row.className="overviewReturn";
+ row.innerHTML='<button type="button" class="plain" id="overviewBack">'+icon("back")+'Back</button><span>'+esc(t.name||t.model||t.ip)+'</span>';
+ page.prepend(row);
+ row.querySelector("button").onclick=()=>{
+   if(changing)return;
+   tvInfo(t.id);
+   const item=page.querySelector('[data-go="'+key+'"]');
+   if(item){item.focus({preventScroll:true});item.scrollIntoView({block:"nearest"})}
+ };
+}
+function editorPage(t,key){
+ const [,title]=managePages.find(([id])=>id===key);
+ const render={photos:editPhotos,edit:editName,extras:editExtras}[key];
+ const draft=JSON.parse(JSON.stringify(t.pick));
+ overview=key;selectedTV=t.id;note=null;clearTimeout(timer);
+ page.innerHTML='<div class="managePage"><h1>'+esc(title)+'</h1><div id="editor"></div></div>';
+ addOverviewBack(t,key);
+ render(t,$("#editor"),draft);
+ paintSide();page.scrollTop=0;page.focus();
+}
 function openSection(t,k){
  if(changing){flash("Wait for the current action to finish.");return}
  if(k==="tv")return tvInfo(t);
  if(k==="guide")return guide(t,"home");
+ if(["photos","edit","extras"].includes(k))return editorPage(t,k);
  if(k==="debloat")return debloatPage(t);
  if(k==="apps")return apps();
  return controlPage(t,k);
@@ -25,19 +56,26 @@ function openSection(t,k){
 function sideNav(t){
  if(!t)return;
  const box=byId("tvlist");
- box.insertAdjacentHTML("beforeend",'<nav aria-label="TV controls">'+Object.entries(sections).map(([id,label])=>'<button data-section="'+id+'" '+(overview===id?'aria-current="page"':'')+'>'+icon(id)+esc(label)+'</button>').join("")+'</nav>');
+ box.insertAdjacentHTML("beforeend",'<nav aria-label="TV controls">'+Object.entries(sections).map(([id,label])=>'<button data-section="'+id+'" '+((overview===id||(id==="tv"&&["photos","edit","extras"].includes(overview)))?'aria-current="page"':'')+'>'+icon(id)+esc(label)+'</button>').join("")+'</nav>');
  box.querySelectorAll("[data-section]").forEach(b=>b.onclick=()=>openSection(t,b.dataset.section));
  byId("apps").hidden=true;byId("tvs").hidden=true;
 }
 function monitor(){
  return '<div class="displayArt" aria-hidden="true"><div class="screen"><div class="mountains"></div><span>09:41</span><div class="dockArt">'+[0,1,2,3,4,5].map(i=>'<i></i>').join("")+'</div></div></div>';
 }
+function deviceSummary(t,dec,v){
+ return [dec.size?dec.size+'″':"",t.model||"Samsung TV",v?"Tizen "+v:""].filter(Boolean).join("  ·  ");
+}
+function needsUpdate(t){return data.appVersion && t.version && older(t.version, data.appVersion)}
+function packageSummary(t,due){
+ return (t.version?"Installed version "+t.version:"Ready to install")+(due?" · "+data.appVersion+" available":"");
+}
+function updateLabelForTV(t,due){return t.version?(due?"Update":"Reinstall"):"Install"}
 function overviewHTML(t,s,dec,v,due){
  const status=s.on===false?"Offline":s.on?"Online":"Checking";
- const items=[["guide","Home & startup","Home button, power on and resume"],["remote","Remote buttons","Listen for a button and assign an app"],["photos","Backgrounds","Add photos and rotate them on TV"],["edit","Name & icon","Customize the launcher"],["extras","Connections","SmartThings and Spotify"]];
- return '<div class="tvpanel"><div class="intro"><div><span class="presence '+status+'">'+status+'</span><h1>'+esc(t.name||t.model||t.ip)+'</h1><p>'+esc([dec.size?dec.size+'″':"",t.model||"Samsung TV",v?"Tizen "+v:""].filter(Boolean).join("  ·  "))+'</p><p class="address">'+esc(t.ip)+'</p></div>'+monitor()+'</div>'+
- '<div class="package"><img src="icons/home.png" alt=""><div><b>Clean Home</b><p>'+esc(t.version?"Installed version "+t.version:"Ready to install")+(due?" · "+esc(data.appVersion)+" available":"")+'</p></div><button data-go="update" class="'+(due||!t.version?"main":"")+'">'+(t.version?(due?"Update":"Reinstall"):"Install")+'</button></div><div class="run"></div>'+
- '<h2>Manage TV</h2><div class="actions">'+items.map(([k,a,b])=>'<button data-go="'+k+'">'+icon(k)+'<span><b>'+esc(a)+'</b><small>'+esc(b)+'</small></span>'+icon('arrow')+'</button>').join("")+'</div><div id="editor"></div>'+
+ return '<div class="tvpanel"><div class="intro"><div><span class="presence '+status+'">'+status+'</span><h1>'+esc(t.name||t.model||t.ip)+'</h1><p>'+esc(deviceSummary(t,dec,v))+'</p><p class="address">'+esc(t.ip)+'</p></div>'+monitor()+'</div>'+
+ '<div class="package"><img src="icons/home.png" alt=""><div><b>Clean Home</b><p>'+esc(packageSummary(t,due))+'</p></div><button data-go="update" class="'+(due||!t.version?"main":"")+'">'+updateLabelForTV(t,due)+'</button></div><div class="run"></div>'+
+ '<h2>Manage TV</h2><div class="actions">'+managePages.map(([k,a,b])=>'<button data-go="'+k+'">'+icon(k)+'<span><b>'+esc(a)+'</b><small>'+esc(b)+'</small></span>'+icon('arrow')+'</button>').join("")+'</div>'+
  '<div class="footline"><button class="plain" id="probeAgain">'+icon("refresh")+' Check connection</button><button class="plain" id="editFull">Edit all settings</button><button id="forgetTV" class="plain">Forget TV</button></div>'+noteBox()+'</div>';
 }
 const controlCopy={
@@ -84,6 +122,7 @@ async function controlPage(t,k){
  overview=k;selectedTV=t.id;note=null;clearTimeout(timer);
  byId("steps").innerHTML="";document.querySelector("section footer").hidden=true;
  page.innerHTML='<div class="topline"><h1>'+esc(sections[k])+'</h1><button id="refreshTV">'+icon("refresh")+' Refresh</button></div><p>'+esc(t.name||t.model||t.ip)+' · '+esc(k==="remote"?"App shortcuts":k==="privacy"?"Data collection and local services":"Updates, startup and developer access")+'</p><div id="panel" role="status"></div><div id="alternative"></div>';
+ if(k==="remote")addOverviewBack(t,k);
  page.scrollTop=0;page.focus();paintSide();
  const box=$("#panel"),reload=()=>openSection(t,k);
  $("#refreshTV").onclick=reload;
@@ -196,7 +235,7 @@ function resumeGuide(t,v){
  return '<h2>Resume the last app</h2><p>'+esc(path)+'</p><ol class="guide"><li>Note your current choices. Turn off <b>Autorun Smart Hub</b> and TV Plus startup if present.</li><li>Enable <b>Autorun Last App</b> if available. On German menus look for <b>Letzte App automatisch ausführen</b>.</li><li>Open Clean Home and put the TV in standby. Wake it and wait for the final screen.</li></ol>'+launchBtn+
  '<h2>Test this TV</h2><p>Record what actually opens. These results stay on this computer.</p><div class="settingsList">'+
  ["A store app resumes after standby","Clean Home resumes after standby","Clean Home returns after a full restart","Home returns from another app","Back returns from HDMI"].map((x,i)=>'<label class="setting">'+esc(x)+'<select data-test="'+i+'"><option value="">Untested</option><option value="yes">Yes</option><option value="no">No</option></select></label>').join("")+'</div><p id="interpret" role="status"></p>'+
- '<details><summary>Test HDMI return</summary><p>In Clean Home 1.7.0 on the TV, open Settings → Console and enable HDMI inside Clean Home. Choose a connected port, check picture and sound, then press Back. Turn it off to use normal input switching again.</p></details><p>Menu names and app eligibility vary by firmware. Restore your original startup choices to undo this test.</p>';
+ '<details><summary>Test HDMI return</summary><p>In Settings → Console choose the HDMI port. Open the console from the dock and press Home to return. To try the video window instead, choose Preview inside Clean Home and press Back to close it.</p></details><p>Menu names and app eligibility vary by firmware. Restore your original startup choices to undo this test.</p>';
 }
 function bindResume(t){
  const list=Array.from(page.querySelectorAll("[data-test]"));
@@ -215,44 +254,76 @@ function bindResume(t){
  list.forEach((s,i)=>{s.value=localStorage.getItem(key+i)||"";s.onchange=()=>{localStorage.setItem(key+i,s.value);explain()}});
  explain()
 }
-function backgroundForm(){
- return '<h2>Personal backgrounds</h2><p>Choose up to 24 images. Setup crops them to widescreen. Two or more pictures rotate automatically on the TV.</p><label class="drop photoDrop"><input type="file" id="photos" accept="image/jpeg,image/png,image/webp" multiple>'+icon("photos")+'<span><b>Choose photos</b>or drop JPEG, PNG or WebP images here</span></label><p id="photoState" role="status"></p><div id="photoGrid"></div>';
+function backgroundForm(wizard=true){
+ return (wizard?'<h2>Personal backgrounds</h2>':'')+'<p>Choose up to 24 images. Setup crops them to widescreen. Two or more pictures rotate automatically on the TV.</p><label class="drop photoDrop"><input type="file" id="photos" accept="image/jpeg,image/png,image/webp" multiple>'+icon("photos")+'<span><b>Choose photos</b>or drop JPEG, PNG or WebP images here</span></label><p id="photoState" role="status"></p><div id="photoGrid"></div>';
 }
 async function preparePhoto(file){
  if(!/^image\/(jpeg|png|webp)$/i.test(file.type)||file.size>40*1024*1024)throw Error("Choose a JPEG, PNG or WebP up to 40 MB.");
- const img=new Image(),url=URL.createObjectURL(file);
+ const c=document.createElement("canvas"),mini=document.createElement("canvas");
+ let img,url;
  try{
-  img.src=url;await img.decode();
-  const c=document.createElement("canvas"),ratio=Math.max(1920/img.naturalWidth,1080/img.naturalHeight);
+  // Release decoded images and backing stores for each file before the next
+  // one starts. A 4K bitmap alone can occupy more than 30 MB.
+  if(typeof createImageBitmap==="function")img=await createImageBitmap(file);
+  else{
+   img=new Image();url=URL.createObjectURL(file);img.src=url;await img.decode();
+  }
   c.width=1920;c.height=1080;
-  let w=img.naturalWidth*ratio,h=img.naturalHeight*ratio;
-  const g=c.getContext("2d");g.imageSmoothingQuality="high";g.drawImage(img,(1920-w)/2,(1080-h)/2,w,h);
+  const g=c.getContext("2d",{alpha:false,willReadFrequently:true});
+  if(!g)throw Error("Not enough memory to resize the image.");
+  const ratio=Math.max(c.width/img.width,c.height/img.height),w=c.width/ratio,h=c.height/ratio;
+  g.imageSmoothingQuality="high";
+  g.drawImage(img,(img.width-w)/2,(img.height-h)/2,w,h,0,0,c.width,c.height);
+  img.close?.();img=null;
+  mini.width=192;mini.height=108;mini.getContext("2d").drawImage(c,0,0,192,108);
+  const thumb=mini.toDataURL("image/jpeg",.72);
   const blob=await new Promise(ok=>c.toBlob(ok,"image/jpeg",.9));
   if(!blob)throw Error("Image conversion failed.");
-  const res=await api("background",blob);
-  const mini=document.createElement("canvas");mini.width=192;mini.height=108;mini.getContext("2d").drawImage(c,0,0,192,108);
-  return {id:res.id,name:file.name.replace(/\.[^.]+$/,"").slice(0,55),thumb:mini.toDataURL("image/jpeg",.72)}
- }finally{URL.revokeObjectURL(url)}
+  c.width=0;
+  // Pass actual bytes through the WebView handler, never a file-backed stream.
+  const res=await api("background",await blob.arrayBuffer());
+  return {id:res.id,name:file.name.replace(/\.[^.]+$/,"").slice(0,55),thumb}
+ }finally{
+  img?.close?.();if(url)URL.revokeObjectURL(url);
+  c.width=mini.width=0;
+ }
 }
 function bindBackgrounds(model){
  const input=$("#photos"),drop=$(".photoDrop"),box=$("#photoGrid"),message=$("#photoState"),apply=$("#savePictures");
  if(!Array.isArray(model.pictures))model.pictures=[];
  const photos=model.pictures;
- function render(){
-  box.innerHTML=photos.map((pic,i)=>'<figure><img alt="" src="'+esc(pic.thumb)+'"><figcaption>'+esc(pic.name)+'</figcaption><button data-unpic="'+i+'" aria-label="Remove '+esc(pic.name)+'">×</button></figure>').join("");
-  box.querySelectorAll("button").forEach(b=>b.onclick=()=>{if(changing)return;photos.splice(+b.dataset.unpic,1);message.textContent="";render();if(!apply)save()});
+ function appendPhoto(pic,i){
+  box.insertAdjacentHTML("beforeend",'<figure><img alt="" src="'+esc(pic.thumb)+'"><figcaption>'+esc(pic.name)+'</figcaption><button data-unpic="'+i+'" aria-label="Remove '+esc(pic.name)+'">×</button></figure>');
  }
+ box.onclick=e=>{
+  const button=e.target.closest("[data-unpic]");
+  if(!button||changing)return;
+  photos.splice(+button.dataset.unpic,1);
+  button.closest("figure").remove();
+  box.querySelectorAll("button").forEach((b,i)=>b.dataset.unpic=i);
+  message.textContent="";
+  if(!apply)save();
+ };
  async function add(files){
-  if(changing||!files.length)return;
+  if(changing||files?.length===0)return;
   changing=true;input.disabled=true;if(apply)apply.disabled=true;
   const skipped=[];
   try{
+   if(!files)files=await api("pick-backgrounds",{});
+   if(!files.length)return;
    for(let i=0;i<files.length;i++){
     if(photos.length>=24){skipped.push("Maximum of 24 reached.");break}
     message.textContent="Preparing "+(i+1)+" of "+files.length+"…";
     try{
-     const pic=await preparePhoto(files[i]);
-     if(!photos.some(x=>x.id===pic.id)){photos.push(pic);render()}else skipped.push(pic.name+" is already included.");
+     let file=files[i];
+     if(!(file instanceof File)){
+      const response=await fetch("/api/selected-photo/"+file.id,{headers:{"X-Setup":token}});
+      if(!response.ok)throw Error(await response.text());
+      const blob=await response.blob();
+      file=new File([blob],file.name,{type:blob.type});
+     }
+     const pic=await preparePhoto(file);
+     if(!photos.some(x=>x.id===pic.id)){appendPhoto(pic,photos.length);photos.push(pic)}else skipped.push(pic.name+" is already included.");
     }catch(e){skipped.push(files[i].name+" • "+e.message)}
    }
    if(!apply)await saveNow();
@@ -261,22 +332,23 @@ function bindBackgrounds(model){
   }catch(e){message.textContent=e.message}
   finally{input.disabled=false;changing=false;if(apply)apply.disabled=false;input.value=""}
  }
+ // The desktop chooser is owned by the app window. Browser preview keeps
+ // the standard file input, and OS file drops share the same serial queue.
+ if(token==="desktop"&&window.runtime)input.onclick=e=>{e.preventDefault();add(null)};
  input.onchange=()=>add(Array.from(input.files));
  drop.ondragover=e=>{e.preventDefault();drop.classList.add("over")};
  drop.ondragleave=()=>drop.classList.remove("over");
  drop.ondrop=e=>{e.preventDefault();drop.classList.remove("over");add(Array.from(e.dataTransfer.files))};
- render();
+ photos.forEach(appendPhoto);
 }
-function editPhotos(t,host){
- const draft=JSON.parse(JSON.stringify(t.pick));
- host.innerHTML='<div class="editor">'+backgroundForm()+'<div class="row"><button id="savePictures" class="main">Apply to TV</button><button id="cancelPictures">Cancel</button></div><div id="photoResult"></div></div>';
- bindBackgrounds(draft);host.scrollIntoView({block:"start"});
- $("#cancelPictures").onclick=()=>{if(!changing)host.innerHTML=""};
+function editPhotos(t,host,draft){
+ host.innerHTML='<div class="editor">'+backgroundForm(false)+
+   '<div class="row end"><button id="cancelPictures" class="plain">Cancel</button><button id="savePictures" class="main">Apply to TV</button></div><div id="photoResult" role="status"></div></div>';
+ bindBackgrounds(draft);
+ $("#cancelPictures").onclick=()=>$("#overviewBack").click();
  $("#savePictures").onclick=async()=>{
   if(changing||!await approved("Apply backgrounds","Reinstall Clean Home on "+(t.name||t.ip)+" with "+draft.pictures.length+" personal backgrounds?"))return;
-  changing=true;pick=draft;
-  try{if(await applyConfig(t,$("#photoResult"))){tvInfo(t.id);flash("Backgrounds applied.")}}
-  finally{changing=false}
+  await applyConfig(t,$("#photoResult"),draft);
  };
 }
 document.addEventListener("click",e=>{if(changing&&document.querySelector(".photoDrop")&&!e.target.closest("dialog")){e.preventDefault();e.stopImmediatePropagation()}},true);

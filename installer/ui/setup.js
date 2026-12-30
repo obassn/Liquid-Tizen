@@ -1,15 +1,20 @@
 "use strict";
-var token = location.hash.slice(1), data, pick, tv = null, step = 0, group = "world", feedState = {}, places = [], scan = null, note = null, timer = 0, bridgeFolder = "";
+var token = location.hash.slice(1), data, pick, tv = null, step = 0, group = "world", feedState = {}, places = [], scan = null, note = null, timer = 0;
 try { if (token) sessionStorage.setItem("t", token); else token = sessionStorage.getItem("t") || ""; } catch (e) {}
 if(!token)token="desktop";
 
 var page = document.getElementById("page"), back = document.getElementById("back"), next = document.getElementById("next"), hint = document.getElementById("hint");
 function $(q) { return page.querySelector(q); }
 function esc(t) { return String(t == null ? "" : t).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }
-async function api(name, body) {
+async function api(name, body, signal) {
   var r, j;
   try {
-    r = await fetch("/api/" + name, { method: body ? "POST" : "GET", headers: { "X-Setup": token, "Content-Type": "application/json" }, body: body instanceof Blob ? body : body ? JSON.stringify(body) : undefined });
+    const binary = body instanceof Blob || body instanceof ArrayBuffer;
+    r = await fetch("/api/" + name, { signal,
+      method: body ? "POST" : "GET",
+      headers: { "X-Setup": token, "Content-Type": binary ? "application/octet-stream" : "application/json" },
+      body: binary ? body : body ? JSON.stringify(body) : undefined
+    });
     j = await r.json();
   } catch (e) { throw Error("The setup program has stopped. Start it again."); }
   if (!r.ok) throw Error(j.error || "That did not work.");
@@ -23,7 +28,13 @@ function saveNow() { clearTimeout(saving); return api("save", { pick: pick }); }
 function tell(text, good) { note = text ? { text: text, good: good } : null; var box = $("#note"); if (box) box.innerHTML = note ? '<div class="message' + (good ? " good" : "") + '" role="alert">' + esc(text) + "</div>" : ""; }
 function noteBox() { return '<div id="note">' + (note ? '<div class="message' + (note.good ? " good" : "") + '">' + esc(note.text) + "</div>" : "") + "</div>"; }
 function link(url, text) { return '<a href="' + url + '" data-link>' + (text || url.replace("https://", "")) + "</a>"; }
-function regionName(code) { try { return new Intl.DisplayNames(["en"], { type: "region" }).of(code); } catch (e) { return code; } }
+var regionNames;
+function regionName(code) {
+  try {
+    if (!regionNames) regionNames = new Intl.DisplayNames(["en"], { type: "region" });
+    return regionNames.of(code);
+  } catch (e) { return code; }
+}
 var topics = { world: "World", business: "Business", tech: "Technology", science: "Science", health: "Health", culture: "Culture", sport: "Sports", custom: "My feeds" };
 function groupName(g) { return topics[g] || regionName(g); }
 function options(list, value) { return list.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (o[0] === value ? " selected" : "") + ">" + esc(o[1]) + "</option>"; }).join(""); }
@@ -154,23 +165,11 @@ var steps = [
       }); };
     } },
 
-  { name: "Extras", ok: function () { return true; },
+  { name: "Connections", ok: function () { return true; },
     html: function () {
-      return "<h1>Extras</h1><p>Both are optional. You can start the setup again later to add them.</p>" +
-        "<h2>Spotify on the home screen</h2><p>Shows what is playing and lets you control it. Needs Spotify Premium and your own free Spotify app, because Spotify does not allow a shared one.</p>" +
-        "<ol class='guide'><li><b>Create the app</b><p>Open " + link("https://developer.spotify.com/dashboard") + ", choose Create app and tick Web API and Web Playback SDK.</p></li>" +
-        "<li><b>Add the redirect address</b><p><code>http://127.0.0.1:8795/callback</code></p></li>" +
-        '<li><b>Paste the Client ID</b><div class="row" style="margin-top:6px"><input class="grow" id="client" style="flex:1" placeholder="32 characters" value="' + esc(pick.spotifyId) + '"><button id="spotify">' + (data.spotify ? "Connect again" : "Connect Spotify") + "</button></div>" + (data.spotify ? "<p class='state-ok'>Connected</p>" : "") + "</li></ol>" +
-        "<h2>SmartThings devices</h2><p>Control lamps, plugs and other devices from the home screen.</p>" +
-        "<p><b>Easiest, no computer needed:</b> paste a SmartThings Personal Access Token. Create one at " + link("https://account.smartthings.com/tokens", "account.smartthings.com/tokens") + " and tick Devices (list, read, execute), Scenes (read, execute) and Locations (read).</p>" +
-        '<div class="row" style="margin-top:8px"><input class="grow" id="sttoken" type="password" style="flex:1" placeholder="Personal Access Token" value="' + esc(pick.smartToken || "") + '"></div>' +
-        "<p>New tokens normally expire in 24 hours. Replace them on the TV in Devices or here in Connections. Your TV connects directly to SmartThings.</p>" + noteBox();
+      return "<h1>Connections</h1><p>Both services are optional. You can add them later in Manage TV.</p>" + connectionFields(true) + noteBox();
     },
-    bind: function () {
-      $("#client").oninput = function () { pick.spotifyId = this.value.trim(); save(); };
-      $("#spotify").onclick = function () { busy(this, "Waiting for Spotify…", async function () { await saveNow(); await api("spotify", { client: pick.spotifyId }); var job = await follow(function () {}); if (job.error) throw Error(job.error); data.spotify = true; draw(); }); };
-      $("#sttoken").oninput = function () { pick.smartToken = this.value.trim(); save(); };
-    } },
+    bind: function () { bindConnections(pick,true); } },
 
   { name: "Certificate", ok: function () { return tv && tv.expires; }, why: "The TV only accepts apps with a certificate made for it.",
     html: function () {
@@ -242,27 +241,40 @@ function paintWelcome() {
   $("#start").onclick = addTV;
   if (news) updateLabel(news);
 }
-function paintHome() {
-  if (!data.tvs.length) { paintWelcome(); return; }
-  var latest = news && news.version;
-  page.innerHTML = "<h1>Your TVs</h1><p>" + (!news ? "Checking the TV…" : news.offline ? "" : news.problem ? esc(news.problem) : "Select a TV to see its details, or set up another.") + "</p><div class='list' style='margin-top:22px'>" + data.tvs.map(function (t) {
-    var due = data.appVersion && (!t.version || older(t.version, data.appVersion));
-    return '<div class="card tvcard" data-tv="' + t.id + '"><img src="' + (t.pick.icon === "own" ? t.pick.iconData : "icons/" + esc(t.pick.icon) + ".png") + '" alt="" width="64" height="64"><div class="grow"><b>' + esc(t.name || t.model) + "</b><p>" + esc(t.pick.name) + ", " + (t.version ? "version " + esc(t.version) : "version not known") + (data.appVersion && !due ? ". Up to date." : due ? ". <span class='state-ok'>Update to " + esc(data.appVersion) + "</span>" : "") + "</p>" + stateHTML(t) + '<div class="run"></div></div><div class="acts">' +
-      '<button data-do="update" class="' + (due ? "main" : "") + '"' + (latest ? "" : " disabled") + ">" + (due || !latest ? "Update" : "Install again") + '</button><button data-do="edit">Change settings</button><button data-do="guide">Home &amp; startup</button><button data-do="debloat">Debloat</button><button data-do="forget" class="plain" title="Only removes it from this list">Remove</button></div></div>';
-  }).join("") + "</div>" + noteBox() + '<div class="row" style="margin-top:20px"><button id="add">Set up another TV</button><button id="again">Check again</button></div>' +
-    (news && news.setup ? '<div class="card" style="margin-top:22px"><b style="font-weight:500">New in ' + esc(latest) + '</b><p style="white-space:pre-line">' + esc((news.notes || "").replace(/[#*`]/g, "").trim().slice(0, 1200)) + "</p><p>There is also a newer setup program: " + link(news.page, "download page") + ".</p></div>" : "") +
-    "<p style='margin-top:18px;font-size:14px'>An update keeps the settings you changed on the TV.</p>";
-  $("#add").onclick = addTV;
-  $("#again").onclick = check; if(news)updateLabel(news);
-  page.querySelectorAll("[data-do]").forEach(function (b) { b.onclick = function () { act(b, data.tvs.find(function (t) { return t.id === b.closest("[data-tv]").dataset.tv; })); }; });
-  page.querySelectorAll(".tvcard").forEach(function (c) { c.onclick = function (e) { if (e.target.closest("[data-do]")) return; tvInfo(c.dataset.tv); }; });
+// A probe only updates TV status, port and version. Keep the existing
+// settings objects and focus instead of fetching and redrawing the entire UI.
+async function look() {
+  if (looking || !data.tvs.length) return;
+  looking = true;
+  if ($("#probeAgain")) $("#probeAgain").disabled = true;
+  const targets = data.tvs.slice();
+  try {
+    const result = await api("probe", {});
+    for (const t of targets) {
+      if (!data.tvs.includes(t)) continue; // forgotten or reloaded while waiting
+      const status = result[t.id];
+      if (!status) continue;
+      seen[t.id] = status;
+      if (status.port) t.port = status.port;
+      if (status.version) t.version = status.version;
+      if (overview !== "tv" || selectedTV !== t.id) continue;
+      const label = $(".presence"), online = status.on ? "Online" : "Offline";
+      label.className = "presence " + online;
+      label.textContent = online;
+      $(".intro p").textContent = deviceSummary(t,decodeModel(t.model),status.tizen || t.tizen);
+      const due = needsUpdate(t);
+      $(".package p").textContent = packageSummary(t,due);
+      const update = $('[data-go="update"]');
+      update.textContent = updateLabelForTV(t,due);
+      update.classList.toggle("main", Boolean(due || !t.version));
+    }
+  } catch (e) { flash(e.message); }
+  finally {
+    looking = false;
+    if ($("#probeAgain") && !changing) $("#probeAgain").disabled = false;
+  }
 }
-function stateHTML(t) {
-  var s = seen[t.id];
-  if (!s) return looking ? "<p style='font-size:14px'>Looking for the TV…</p>" : "";
-  return "<p style='font-size:14px'>" + (s.port ? "<span class='state-ok'>Connected" + (s.dashboard ? " · Vetro detected" : "") + "</span>" : s.on ? "<span class='state-old'>" + esc(s.help) + "</span>" : "The TV is off or has a new address. Update looks for it.") + "</p>";
-}
-async function look() { looking = true; try { seen = await api("probe", {}); await reload(); } catch (e) {} looking = false; if (overview === "list" && !data.tvs.length) paintWelcome(); if (overview === "tv" && selectedTV && !$("#editor")?.children.length && !$(".bar")) tvInfo(data.tvs.find(function (t) { return t.id === selectedTV; }) || selectedTV); paintSide(); }
+
 
 // A flat, theme-aware TV drawing for the TV panel.
 var TV_SVG = '<svg viewBox="0 0 240 180" fill="none" role="img" aria-label="TV" class="tvart"><rect x="16" y="16" width="208" height="124" rx="10" fill="currentColor" fill-opacity="0.08" stroke="currentColor" stroke-width="4"/><rect x="28" y="28" width="184" height="100" rx="5" stroke="currentColor" stroke-width="2" stroke-opacity="0.35"/><path d="M120 140v16" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><path d="M86 164h68" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg>';
@@ -311,25 +323,23 @@ async function tvInfo(t) {
   overview = "tv"; selectedTV = t.id; note = null; clearTimeout(timer); page.scrollTop = 0;
   document.getElementById("steps").innerHTML = ""; document.querySelector("section footer").hidden = true;
   var s = seen[t.id] || {}, dec = decodeModel(t.model), v = s.tizen || t.tizen || "";
-  var due = data.appVersion && t.version && older(t.version, data.appVersion);
+  var due = needsUpdate(t);
   page.innerHTML=overviewHTML(t,s,dec,v,due);
+  $("#probeAgain").disabled=looking;
   $("#probeAgain").onclick=()=>look();
-  $("#editFull").onclick=()=>act({dataset:{do:"edit"}},t);
+  $("#editFull").onclick=()=>editAllSettings(t);
   $("#forgetTV").onclick=async()=>{
     if(!await approved("Forget TV","Remove "+(t.name||t.ip)+" and its pairing from this computer? The TV stays unchanged."))return;
     await api("forget",{id:t.id});await reload();home();
   };
   page.focus();
-  var addr = t.port ? t.ip + ":" + t.port : t.ip;
   page.querySelectorAll("[data-go]").forEach(function (b) {
     b.onclick = async function () {
       var k = b.dataset.go;
-      if (k === "guide" || k === "remote") return openSection(t,k);
-      if (k === "debloat") return debloatPage(t);
-      if (k === "edit") return editName(t, $("#editor"));
-      if(k==="photos")return editPhotos(t,$("#editor"));
-      if (k === "extras") return editExtras(t, $("#editor"));
+      if (k !== "update") return openSection(t,k);
       if(!await approved(b.textContent,"Install Clean Home "+data.appVersion+" on "+(t.name||t.ip)+"?"))return;
+      changing = true;
+      const addr = t.port ? t.ip + ":" + t.port : t.ip;
       page.querySelectorAll("button").forEach(function (x) { x.disabled = true; });
       var run = page.querySelector(".run"); tell(""); run.innerHTML = '<div class="bar"><i></i></div><p></p>';
       try {
@@ -338,65 +348,65 @@ async function tvInfo(t) {
         if (job.error) throw Error(job.error);
         await reload(); note = { text: job.log, good: true };
       } catch (e) { note = { text: e.message }; }
+      finally { changing=false; }
       const outcome=note;
       if(overview==="tv" && selectedTV===t.id){tvInfo(data.tvs.find(x=>x.id===t.id)||t);if(outcome)tell(outcome.text,outcome.good)}
     };
   });
   paintSide();
 }
-function findStep(name) { for (var i = 0; i < steps.length; i++) if (steps[i].name === name) return i; return 0; }
-// Reinstall the app on the TV with the edited `pick`, so in-page changes take effect without the wizard.
-async function applyConfig(t, run) {
+// Only Apply writes the editor draft. Back and Cancel leave the saved TV alone.
+async function applyConfig(t, run, draft) {
+  if(changing)return;
+  changing=true;
+  const inputs=page.querySelectorAll("button:enabled,input:enabled");
+  inputs.forEach(node=>node.disabled=true);
   var addr = t.port ? t.ip + ":" + t.port : t.ip;
   run.innerHTML = '<div class="bar"><i></i></div><p></p>';
   try {
     data.installed = "";
-    await saveNow();
+    clearTimeout(saving);
+    await api("save",{pick:draft});
     tv = await api("connect", { ip: addr });
     await api("install", {});
     var job = await follow(function (j) { run.querySelector("i").style.width = j.percent + "%"; run.querySelector("p").textContent = j.text; });
     if (job.error) throw Error(job.error);
-    await reload(); note = { text: "Applied to the TV.", good: true };
-    return true;
-  } catch (e) { run.innerHTML = '<div class="message">' + esc(e.message) + "</div>"; return false; }
+    await reload();
+    pick=draft;
+    tvInfo(t.id);
+    flash("Changes applied to the TV.");
+  } catch (e) {
+    run.innerHTML = '<div class="message">' + esc(e.message) + "</div>";
+    run.scrollIntoView({block:"nearest"});
+  } finally {
+    changing=false;
+    inputs.forEach(node=>node.disabled=false);
+  }
 }
-// Inline Name & icon editor on the TV page. Apply reinstalls with the new name/icon.
-function editName(t, host) {
-  pick = JSON.parse(JSON.stringify(t.pick)); pick.newsIds = pick.newsIds || []; pick.newsCustom = pick.newsCustom || [];
+function editName(t, host, pick) {
   function render() {
-    host.innerHTML = '<div class="card editor"><h3>Name &amp; icon</h3>' +
+    host.innerHTML = '<div class="editor">' +
       '<label class="field">App name<input id="enm" maxlength="30" value="' + esc(pick.name) + '"></label>' +
       '<h4>Icon</h4><div class="icons">' + (data.icons || []).map(function (n) { return '<button data-ic="' + n + '" class="' + (pick.icon === n ? "on" : "") + '"><img src="icons/' + n + '.png" alt=""></button>'; }).join("") +
       '<button data-ic="own" class="' + (pick.icon === "own" ? "on" : "") + '">' + (pick.iconData ? '<img src="' + pick.iconData + '" alt="">' : "Own") + '</button></div><input type="file" id="efile" accept="image/*" hidden>' +
-      '<div class="row" style="margin-top:16px"><button id="eapply" class="main">Apply &amp; reinstall</button><button id="ecancel" class="plain">Cancel</button></div><div id="erun" style="margin-top:10px"></div></div>';
+      '<div class="row end"><button id="ecancel" class="plain">Cancel</button><button id="eapply" class="main">Apply &amp; reinstall</button></div><div id="erun" style="margin-top:10px"></div></div>';
     $("#enm").oninput = function () { pick.name = this.value; };
     host.querySelector(".icons").onclick = function (e) { var b = e.target.closest("[data-ic]"); if (!b) return; if (b.dataset.ic === "own") { $("#efile").click(); return; } pick.icon = b.dataset.ic; render(); };
     $("#efile").onchange = function () { var f = this.files[0]; if (!f) return; var img = new Image(); img.onload = function () { var c = document.createElement("canvas"); c.width = c.height = 256; var x = c.getContext("2d"), m = Math.min(img.width, img.height); x.drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, 0, 0, 256, 256); pick.iconData = c.toDataURL("image/png"); pick.icon = "own"; render(); }; img.src = URL.createObjectURL(f); };
-    $("#ecancel").onclick = function () { host.innerHTML = ""; };
-    $("#eapply").onclick = async function () { if (!pick.name.trim()) { $("#enm").focus(); return; } host.querySelectorAll("button,input").forEach(function (b) { b.disabled = true; }); if (await applyConfig(t, $("#erun"))) tvInfo(data.tvs.find(function (x) { return x.id === t.id; }) || t); };
+    $("#ecancel").onclick = ()=>$("#overviewBack").click();
+    $("#eapply").onclick = function () {
+      if (!pick.name.trim()) { $("#enm").focus(); return; }
+      applyConfig(t,$("#erun"),pick);
+    };
   }
-  render(); host.scrollIntoView({ block: "nearest" });
+  render();
 }
-// Inline Extras editor: SmartThings token and Spotify, applied by reinstalling.
-function editExtras(t, host) {
-  pick = JSON.parse(JSON.stringify(t.pick)); pick.newsIds = pick.newsIds || []; pick.newsCustom = pick.newsCustom || [];
-  host.innerHTML = '<div class="card editor"><h3>Extras</h3>' +
-    '<label class="field">SmartThings token<input id="estk" type="password" placeholder="Personal Access Token" value="' + esc(pick.smartToken || "") + '"></label>' +
-    '<p style="font-size:13px;opacity:.7;margin-top:6px">Create one at <a href="https://account.smartthings.com/tokens" data-link>account.smartthings.com/tokens</a> (tick Devices, Scenes, Locations). Controls devices from the home screen, no computer needed.</p>' +
-    '<label class="field" style="margin-top:14px">Spotify Client ID<input id="espi" placeholder="32 characters" value="' + esc(pick.spotifyId || "") + '"></label>' +
-    '<div class="row" style="margin-top:8px"><button id="xspot">' + (data.spotify ? "Reconnect Spotify" : "Connect Spotify") + "</button>" + (data.spotify ? '<span class="state-ok" style="margin-left:10px">Connected</span>' : "") + "</div>" +
-    '<div class="row" style="margin-top:16px"><button id="xapply" class="main">Apply &amp; reinstall</button><button id="xcancel" class="plain">Cancel</button></div><div id="xrun" style="margin-top:10px"></div></div>';
-  $("#estk").oninput = function () { pick.smartToken = this.value.trim(); };
-  $("#espi").oninput = function () { pick.spotifyId = this.value.trim(); };
-  $("#xcancel").onclick = function () { host.innerHTML = ""; };
-  $("#xspot").onclick = async function () {
-    if (!pick.spotifyId) { $("#espi").focus(); return; }
-    this.disabled = true; var run = $("#xrun"); run.textContent = "Waiting for Spotify sign-in…";
-    try { await saveNow(); await api("spotify", { client: pick.spotifyId }); var job = await follow(function () {}); if (job.error) throw Error(job.error); data.spotify = true; run.innerHTML = '<span class="state-ok">Spotify connected.</span>'; }
-    catch (e) { run.innerHTML = '<span class="state-old">' + esc(e.message) + "</span>"; this.disabled = false; }
-  };
-  $("#xapply").onclick = async function () { host.querySelectorAll("button,input").forEach(function (b) { b.disabled = true; }); if (await applyConfig(t, $("#xrun"))) tvInfo(data.tvs.find(function (x) { return x.id === t.id; }) || t); };
-  host.scrollIntoView({ block: "nearest" });
+function editExtras(t, host, pick) {
+  host.innerHTML = connectionFields(false) +
+    '<div class="row end"><button id="xcancel" class="plain">Cancel</button><button id="xapply" class="main">Apply &amp; reinstall</button></div><div id="xrun" role="status"></div>';
+  bindConnections(pick,false);
+  $("#xcancel").onclick = ()=>$("#overviewBack").click();
+  $("#xapply").onclick = ()=>applyConfig(t,$("#xrun"),pick);
 }
 
 // The sidebar list of TVs. Selecting one opens its panel; it is shown in list, tv and page modes.
@@ -531,6 +541,7 @@ async function guide(t, tab) {
   var v = (seen[t.id] && seen[t.id].tizen) || t.tizen || "", ver = parseFloat(v) || 0, early = ver > 0 && ver < 6, addr = t.port ? t.ip + ":" + t.port : t.ip;
   var body = tab === "root" ? rootTab(t, ver, early, v) : tab === "startup" ? startupTab(t, ver, early, v) : homeTab(t, ver, early, v, rooted);
   page.innerHTML = "<h1>Home &amp; startup</h1>" + tabnav([["home","Home button"],["startup","Startup"],["root","Vetro setup"]], tab) + '<div class="sub">' + body + "</div>" + noteBox();
+  addOverviewBack(t,"guide");
   page.querySelectorAll("[data-tab]").forEach(function (b) { b.onclick = function () { guide(t, b.dataset.tab); }; });
   wireLaunch(t, addr);
   if(tab==="startup")bindResume(t);
@@ -702,27 +713,21 @@ document.getElementById("cancelwiz").onclick = function () { note = null; home()
 
 async function check() { look(); await checkDesktop(); }
 async function reload() { var fresh = await api("state"); data.tvs = fresh.tvs || []; }
-async function act(button, t) {
-  if (button.dataset.do === "debloat") { debloatPage(t); return; }
-  if (button.dataset.do === "guide") { guide(t); return; }
-  if (button.dataset.do === "forget") { await api("forget", { id: t.id }); await reload(); if (data.tvs.length) paintHome(); else addTV(); return; }
-  if (button.dataset.do === "edit") {
-    pick = JSON.parse(JSON.stringify(t.pick)); wizardAccepted = true; pick.newsIds = pick.newsIds || []; pick.newsCustom = pick.newsCustom || [];
-    tv = null; data.installed = ""; button.disabled = true; button.textContent = "Connecting…";
-    await saveNow().catch(function () {});
-    try { tv = await api("connect", { ip: t.port ? t.ip + ":" + t.port : t.ip }); leaveHome(2); } catch (e) { leaveHome(1); tell(e.message); }
-    return;
-  }
-  page.querySelectorAll("button").forEach(function (b) { b.disabled = true; });
-  var run = button.closest(".card").querySelector(".run"); tell("");
-  run.innerHTML = '<div class="bar"><i></i></div><p></p>';
+async function editAllSettings(t) {
+  if (changing) return;
+  changing = true;
   try {
-    await api("update", { id: t.id });
-    var job = await follow(function (j) { run.querySelector("i").style.width = j.percent + "%"; run.querySelector("p").textContent = j.text; });
-    if (job.error) throw Error(job.error);
-    await reload(); note = { text: job.log, good: true };
-  } catch (e) { note = { text: e.message }; }
-  paintHome();
+    pick = JSON.parse(JSON.stringify(t.pick));
+    wizardAccepted = true;
+    pick.newsIds = pick.newsIds || [];
+    pick.newsCustom = pick.newsCustom || [];
+    tv = null; data.installed = "";
+    page.querySelectorAll("button").forEach(b=>b.disabled=true);
+    $("#editFull").textContent = "Connecting…";
+    await saveNow().catch(function () {});
+    try { tv = await api("connect", { ip: t.port ? t.ip + ":" + t.port : t.ip }); leaveHome(2); }
+    catch (e) { leaveHome(1); tell(e.message); }
+  } finally { changing = false; }
 }
 function leaveHome(to) { overview = false; document.querySelector("section footer").hidden = false; document.getElementById("tvs").hidden = !data.tvs.length; go(to); }
 document.getElementById("tvs").onclick = async function () { await reload().catch(function () {}); home(); if (!news && autoCheck()) check(); else if(!news){news={version:data.version,offline:true};updateLabel(news);look()} };
@@ -736,7 +741,11 @@ function frame() {
   document.getElementById("cancelwiz").hidden = false;
   var far = reach();
   document.getElementById("apps").hidden = true;
-  document.getElementById("steps").innerHTML = steps.map(function (s, i) { return '<li><button data-step="' + i + '" class="' + (i === step ? "now" : i < far ? "done" : "") + '"' + (i > far ? " disabled" : "") + (i === step ? ' aria-current="step"' : "") + "><i>" + (i < far && i !== step ? "✓" : i + 1) + "</i><span>" + s.name + "</span></button></li>"; }).join("");
+  var stepsBox = document.getElementById("steps");
+  if (stepsBox.childElementCount !== steps.length || stepsBox._step !== step || stepsBox._far !== far) {
+    stepsBox._step = step; stepsBox._far = far;
+    stepsBox.innerHTML = steps.map(function (s, i) { return '<li><button data-step="' + i + '" class="' + (i === step ? "now" : i < far ? "done" : "") + '"' + (i > far ? " disabled" : "") + (i === step ? ' aria-current="step"' : "") + "><i>" + (i < far && i !== step ? "✓" : i + 1) + "</i><span>" + s.name + "</span></button></li>"; }).join("");
+  }
   back.style.visibility = step ? "" : "hidden";
   var ok = steps[step].ok();
   next.disabled = !ok; next.textContent = step === steps.length - 1 ? "Open overview" : "Continue";

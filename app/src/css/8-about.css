@@ -1,0 +1,13 @@
+#stage #controls-list aside .cat{height:55px;margin-bottom:5px}
+#stage #controls-list aside h1{margin-bottom:18px}
+.aboutHome,.aboutFacts>div{display:flex;align-items:center}
+#controls-list .aboutHome img{width:90px;height:90px;border-radius:22px;margin-right:24px}
+.aboutHome strong{display:block;font-size:36px;font-weight:550;margin-bottom:6px}
+.aboutHome span{font-size:24px;color:#cad5e7}
+.aboutFacts{margin-top:32px;border-top:1px solid #ffffff24}
+.aboutFacts>div{height:74px;border-bottom:1px solid #ffffff24;justify-content:space-between;font-size:28px;color:#d7e2f5}
+.aboutFacts b{font-weight:500;letter-spacing:1px;color:white}
+.aboutStatus{margin:34px 0 18px;font-size:29px;font-weight:500}
+.aboutStatus.available{color:#9df4dc}
+.homeUpdate{display:inline-block;margin-top:24px;padding:15px 23px;color:white;font-size:23px;background:#102037e8;border:1px solid #ffffff47;border-radius:32px;box-shadow:0 6px 24px #0002;pointer-events:none;white-space:nowrap}
+.homeUpdate:before{content:"";display:inline-block;background:#9df4dc;width:11px;height:11px;margin:0 14px 3px 0;border-radius:50%}

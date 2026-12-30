@@ -104,9 +104,6 @@
     state.dock.forEach(function (app, index) {
       el.dock.appendChild(tile(app, index));
     });
-    el.dockPlate = document.createElement("div");
-    el.dockPlate.className = "plate";
-    el.dock.appendChild(el.dockPlate);
   }
 
   var appGridKey="",gridTop=0,gridOrigin="",gridOpening=false;
@@ -119,7 +116,7 @@
     if(appGridKey!==signature){
       var batch=document.createDocumentFragment();
       state.grid.forEach(function(a,i){batch.appendChild(tile(a,i));});
-      el.grid.replaceChildren(batch);appGridKey=signature;el.gridPlate=null;
+      el.grid.replaceChildren(batch);appGridKey=signature;
     }else{
       state.grid.forEach(function(a,i){el.grid.children[i].classList.toggle("on-home",store.dock.includes(a.id));});
     }
@@ -137,7 +134,7 @@
     var count=state.editing?state.dock.length+" / "+MAX_DOCK:String(state.grid.length);
     if(libraryCount.textContent!==count)libraryCount.textContent=count;
     var action=storeFocus?"Open App Store":!active?"No apps":state.editing?(store.dock.includes(active.id)?"Remove from Home":"Add to Home"):"Open";
-    libraryAction.textContent=active||storeFocus?"OK　"+action:action;
+    setText(libraryAction,active||storeFocus?"OK　"+action:action);
     setFocusedTile(storeFocus?null:el.grid.children[i]);
     if(!storeFocus)scrollGrid();
   }
@@ -169,7 +166,7 @@
 
   function setStack(stack, key) {
     if (!stack) return;
-    if(stack._key===key&&key!=="quick")return;
+    if(stack._key===key)return;
     stack._key = key;
     if(stack===el.subStack)stack.parentNode.classList.toggle("withHint",key==="widgets"||key==="editWidget"||key==="reorder"||key==="music");
     var items = stack.children;
@@ -180,10 +177,8 @@
 
   function setFocusedTile(node) {
     if (state.focusedTile === node) return;
-    if (state.focusedTile) {
-      state.focusedTile.className = state.focusedTile.className.replace(/\s*focus/g, "");
-    }
-    if (node) node.className += " focus";
+    if(state.focusedTile)state.focusedTile.classList.remove("focus");
+    if(node)node.classList.add("focus");
     state.focusedTile = node;
   }
 
@@ -222,7 +217,6 @@
       setChips(el.utils,-1);setFocusedTile(null);setStack(el.eyebrowStack,"quick");showTitle("widget",[editWidgetFocus?"Edit widgets":"Widgets"],0);setStack(el.subStack,editWidgetFocus?"editWidget":"widgets");return;
     }
     if(state.view==="home"&&state.zone==="dock"&&!state.dock.length)state.zone="console";
-    setGlow(null);
     if (el.npCard) el.npCard.classList.remove("focus");
 
     if (state.view === "grid") {
@@ -258,8 +252,6 @@
     var dockNodes = el.dock.children;
     setFocusedTile(dockNodes[state.dockIndex]);
     setChips(el.utils, -1);
-    var current = state.dock[state.dockIndex];
-    setGlow(current);
     setStack(el.eyebrowStack, state.reordering ? "reorder" : "apps");
     showTitle("dock", state.dock.length
       ? dockLabels
