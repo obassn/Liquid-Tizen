@@ -10,6 +10,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"encoding/xml"
 	"errors"
 	"fmt"
 	"html"
@@ -52,24 +53,25 @@ type feed struct {
 
 // choices is everything the user picks. It is kept, so the next start continues where they left.
 type choices struct {
-	Accepted     bool     `json:"accepted"`
-	IP           string   `json:"ip"`
-	Name         string   `json:"name"`
-	Icon         string   `json:"icon"`     // name of an included icon, or "own"
-	IconData     string   `json:"iconData"` // PNG as a data URL when Icon is "own"
-	Language     string   `json:"language"`
-	City         string   `json:"city"`
-	Region       string   `json:"region"`
-	Lat          *float64 `json:"lat"`
-	Lon          *float64 `json:"lon"`
-	Fahrenheit   bool     `json:"f"`
-	Country      string   `json:"country"`
-	WeatherModel string   `json:"weatherModel"`
-	NewsIDs      []string `json:"newsIds"`
-	NewsCustom   []feed   `json:"newsCustom"`
-	SpotifyID    string   `json:"spotifyId"`
-	Bridge       bool     `json:"bridge"`
-	SmartToken   string   `json:"smartToken"` // SmartThings Personal Access Token, for direct control with no bridge
+	Pictures     []picture `json:"pictures,omitempty"`
+	Accepted     bool      `json:"accepted"`
+	IP           string    `json:"ip"`
+	Name         string    `json:"name"`
+	Icon         string    `json:"icon"`     // name of an included icon, or "own"
+	IconData     string    `json:"iconData"` // PNG as a data URL when Icon is "own"
+	Language     string    `json:"language"`
+	City         string    `json:"city"`
+	Region       string    `json:"region"`
+	Lat          *float64  `json:"lat"`
+	Lon          *float64  `json:"lon"`
+	Fahrenheit   bool      `json:"f"`
+	Country      string    `json:"country"`
+	WeatherModel string    `json:"weatherModel"`
+	NewsIDs      []string  `json:"newsIds"`
+	NewsCustom   []feed    `json:"newsCustom"`
+	SpotifyID    string    `json:"spotifyId"`
+	Bridge       bool      `json:"bridge"`
+	SmartToken   string    `json:"smartToken"` // SmartThings Personal Access Token, for direct control with no bridge
 }
 
 type secrets struct {
@@ -226,12 +228,18 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 		Client  string         `json:"client"`
 		Apps    []string       `json:"apps"`
 	}
-	if r.Method == "POST" && r.URL.Path != "/api/package" {
+	if r.Method == "POST" && r.URL.Path != "/api/package" && r.URL.Path != "/api/background" {
 		json.NewDecoder(io.LimitReader(r.Body, 8<<20)).Decode(&in)
 	}
 	var out any = map[string]bool{"ok": true}
 	var err error
 	switch strings.TrimPrefix(r.URL.Path, "/api/") {
+	case "background":
+		if r.Method != "POST" {
+			http.Error(w, "POST required", 405)
+			return
+		}
+		out, err = savePhoto(r.Body)
 	case "state":
 		out, err = s.state()
 	case "save":
@@ -638,6 +646,17 @@ func appKind(tizen string) string {
 	return "app-old"
 }
 
+func widgetVersion(data []byte) string {
+	var widget struct {
+		XMLName xml.Name `xml:"widget"`
+		Version string   `xml:"version,attr"`
+	}
+	if xml.Unmarshal(data, &widget) != nil || !regexp.MustCompile(`^[0-9]+[.][0-9]+[.][0-9]+$`).MatchString(widget.Version) {
+		return ""
+	}
+	return widget.Version
+}
+
 // appFiles returns the launcher: the newest release from GitHub, or the copy inside this program.
 func appFiles(kind string, report func(int, string)) (map[string][]byte, string, error) {
 	out := map[string][]byte{}
@@ -655,7 +674,9 @@ func appFiles(kind string, report func(int, string)) (map[string][]byte, string,
 					break
 				}
 				if got, err := unzip(archive); err == nil && got["config.xml"] != nil && got["index.html"] != nil {
-					return got, strings.TrimPrefix(r.Tag, "v"), nil
+					if version := widgetVersion(got["config.xml"]); version != "" && !newer(AppVersion, version) {
+						return got, version, nil
+					}
 				}
 			}
 		}
@@ -668,7 +689,7 @@ func appFiles(kind string, report func(int, string)) (map[string][]byte, string,
 		out[strings.TrimPrefix(path, "bundle/"+kind+"/")] = data
 		return err
 	})
-	return out, Version, err
+	return out, widgetVersion(out["config.xml"]), err
 }
 
 func newer(tag, own string) bool {
@@ -730,13 +751,11 @@ func personalise(app map[string][]byte, p choices, k secrets, computer string) (
 	if p.SpotifyID != "" && k.SpotifyClient == p.SpotifyID && k.SpotifyRefresh != "" {
 		config["spotifyClientId"], config["spotifyRefreshToken"] = k.SpotifyClient, k.SpotifyRefresh
 	}
-	// A SmartThings token controls devices straight from the TV, with no computer bridge. When both
-	// are set the token wins (the app prefers it), so the bridge stays as a fallback.
-	if p.SmartToken != "" {
-		config["smartthings"] = map[string]string{"token": p.SmartToken}
+	if err := addPictures(app, config, p.Pictures); err != nil {
+		return "", err
 	}
-	if p.Bridge && k.BridgeKey != "" && computer != "" {
-		config["bridge"] = map[string]string{"url": "http://" + computer + ":18795/home", "key": k.BridgeKey}
+	if p.SmartToken != "" {
+		config["smartthings"] = map[string]string{"token": strings.TrimSpace(p.SmartToken)}
 	}
 	// The TV takes these choices over its own settings only when the stamp is new. An update with the
 	// same choices keeps the stamp, so changes made on the TV stay.

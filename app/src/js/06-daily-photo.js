@@ -92,8 +92,7 @@
   function hdmiConnected(port) {
     for (var i = 0; state.videoSources && i < state.videoSources.length; i++) {
       var source = state.videoSources[i] || {};
-      if (String(source.type || "").toUpperCase() === "HDMI" &&
-          String(source.number || source.name || "").replace(/\D/g, "") === String(port)) return true;
+      if (hdmiNumber(source)===Number(port)) return true;
     }
     return false;
   }
@@ -105,8 +104,25 @@
     prefs.stamp=CONFIG.stamp;savePrefs();
   }
   if(!Array.isArray(prefs.favoriteIds))prefs.favoriteIds=[];
-  if(!CONFIG.bridge&&!(CONFIG.smartthings&&CONFIG.smartthings.token))utils=utils.filter(function(u){return u.key!=="devices";});
+  try{
+    var overrideToken=JSON.parse(localStorage.getItem("tv-st-token")||"null");
+    if(overrideToken&&overrideToken.stamp===(CONFIG.stamp||"")&&overrideToken.token)CONFIG.smartthings={token:overrideToken.token};
+  }catch(e){}
   if(!Array.isArray(prefs.wallSources))prefs.wallSources=raw(["Favorites"]);
   if(!wpIntervals.includes(prefs.wallMinutes))prefs.wallMinutes=15;
+  var photoSet=uploadedPhotos.map(function(p){return p.id;}).join(",");
+  if(photoSet!==(prefs.photoSet||"")){
+    prefs.photoSet=photoSet;
+    prefs.favoriteIds=prefs.favoriteIds.filter(function(id){return !id.startsWith("user-")||uploadedPhotos.some(p=>p.id===id);});
+    if(photoSet){
+      prefs.wallSources=["My photos"];
+      prefs.rotateWalls=uploadedPhotos.length>1;
+      try{localStorage.setItem("default-wallpaper-v1","1");localStorage.setItem("tv-wallpaper",uploadedPhotos[0].id);}catch(e){}
+    }else{
+      prefs.wallSources=prefs.wallSources.filter(x=>x!=="My photos");
+      if(!prefs.wallSources.length){prefs.wallSources=raw(["Favorites"]);prefs.rotateWalls=false;}
+    }
+    savePrefs();
+  }
   planWP(false);
   configureConsole();

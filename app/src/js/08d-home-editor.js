@@ -64,7 +64,7 @@
     if(s.kind==="look")out=head(s.id?"Change appliance":"Add an appliance",s.id?thing(s.id).name:(roomById(stView.room)||{name:"Outside"}).name)+artGroups.map(function(g){return '<h3 class="hLabel">'+g[0]+'</h3><div class="hLooks">'+g[1].map(function(t){return '<button data-f="b:look:'+t+'">'+art(t,true)+'<span>'+arts[t][0]+'</span></button>';}).join("")+'</div>';}).join("");
     if(s.kind==="connect"){
       var t=thing(s.id);
-      out=head("Connect to a device",arts[typeOf(t)][0])+'<div class="hList"><button data-f="b:link:" class="'+(t.extra?"chosen":"")+'"><strong>Not connected</strong></button>'+devices.slice().sort(function(a,b){return a.name.localeCompare(b.name);}).map(function(d){return '<button data-f="b:link:'+safeText(d.id)+'" class="'+(d.id===s.id?"chosen":"")+'"><strong>'+safeText(d.name)+'</strong><small>'+safeText([d.room,statusOf(d)].filter(Boolean).join(" · "))+'</small></button>';}).join("")+'</div>';
+      out=head("Connect to a device",arts[typeOf(t)][0])+'<div class="hList"><button data-f="b:link:" class="'+(t.extra?"chosen":"")+'"><strong>Not connected</strong></button>'+sortedDevices().slice().sort(function(a,b){return a.name.localeCompare(b.name);}).map(function(d){return '<button data-f="b:link:'+safeText(d.id)+'" class="'+(d.id===s.id?"chosen":"")+'"><strong>'+safeText(d.name)+'</strong><small>'+safeText([d.room,statusOf(d)].filter(Boolean).join(" · "))+'</small></button>';}).join("")+'</div>';
     }
     return '<aside class="hSheet hScroll"><div class="hDetail">'+out+'</div></aside>';
   }
@@ -114,7 +114,7 @@
     }
     if(name==="dropItem"){
       if(prefs.homeItems.some(function(x){return x.id===id;}))prefs.homeItems=prefs.homeItems.filter(function(x){return x.id!==id;});
-      else{prefs.homeOut=prefs.homeOut.concat(id);delete prefs.stPlace[id];stMessage="Still in your device list. Add an appliance and connect it to bring it back.";}
+      else{prefs.homeOut=prefs.homeOut.concat(id);delete prefs.stPlace[id];stMessage="Removed from Home. Restore it from Hidden in Edit mode.";}
       stView.menu="";stView.focus="b:additem";
     }
     if(part==="kind"&&rest){

@@ -128,7 +128,7 @@
       grid.classList.add("loading");
     }else{
       grid.classList.remove("loading");
-      grid.innerHTML=!movieRows.length?'<p>'+(filmError?'Check the internet connection and select Results to try again.':'No matches. Try a shorter title.')+'</p>':movieRows.map((r,i)=>
+      grid.innerHTML=!movieRows.length?'<p>'+(filmError?'Enter a title and select Results to search JustWatch in the TV browser.':'No matches. Try a shorter title.')+'</p>':movieRows.map((r,i)=>
         '<button data-film="'+i+'">'+filmPoster(r)+'<strong>'+safeText(r.title)+'</strong><small>'+r.kind+(r.year?' · '+r.year:'')+'</small></button>').join("");
       grid.scrollTop=0;
       grid.querySelectorAll("img").forEach(img=>{img.onerror=()=>img.remove();img.src=movieRows[+img.closest("button").dataset.film].poster;});
@@ -184,7 +184,7 @@
     filmTimer=setTimeout(async function(){
       var controller=filmRequest=new AbortController(),timeout=setTimeout(()=>controller.abort(),12500);
       try{
-        var rows=await findFilms(movieTerm);
+        var rows=await findFilms(movieTerm,controller.signal);
         if(seq!==filmSeq||mode!=="cinema")return;
         movieRows=rows;
       }catch(e){if(seq!==filmSeq||mode!=="cinema")return;filmError=true;}
@@ -220,7 +220,11 @@
   }
   function filmType(){
     var l=filmLetters[filmKey];
-    if(l==="Results"){toResults();return;}
+    if(l==="Results"){
+      if(filmError&&movieTerm.trim())launchOffer({url:watchURL(movieTerm,String(prefs.country||"GB").toUpperCase())});
+      else toResults();
+      return;
+    }
     movieSearch(l==="Delete"?"":l==="⌫"?movieTerm.slice(0,-1):movieTerm+(l==="Space"?" ":l));
   }
   function cinemaKey(k){

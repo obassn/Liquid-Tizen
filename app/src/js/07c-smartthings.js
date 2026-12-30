@@ -1,6 +1,4 @@
-  // Direct SmartThings Web API. Used when CONFIG.smartthings.token is set, so no computer bridge is
-  // needed. The device logic mirrors the optional bridge program; the transport is a token request
-  // straight to api.smartthings.com. Written without optional chaining so the older TV build runs it.
+  // Direct requests use the credential supplied on the TV or during Setup.
   var ST_BASE = "https://api.smartthings.com";
   var ST_SENSITIVE = /lock|doorControl|valve|oven|cooktop|alarm|garageDoor|thermostat|heating|washer|dryer|robotCleaner|rangeHood|refrigerat/i;
   var stState = { meta: {}, devices: [], stamp: 0, rooms: {}, roomsAt: 0, scenes: [], pending: {} };
@@ -96,27 +94,46 @@
     if (type === "white") return Math.abs(c.value - value) <= 100;
     return c.value === value;
   }
-  // One request to the SmartThings cloud with the token. Rejects with .code on 401/403.
-  function stApi(path, opts) {
-    opts = opts || {};
-    var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
-    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, opts.ms || 9000) : 0;
-    var init = { method: opts.method || "GET", headers: { Authorization: "Bearer " + CONFIG.smartthings.token } };
-    if (opts.body) { init.body = JSON.stringify(opts.body); init.headers["Content-Type"] = "application/json"; }
-    if (ctrl) init.signal = ctrl.signal;
-    return fetch(ST_BASE + path, init).then(function (res) {
-      if (timer) clearTimeout(timer);
-      if (res.status === 401 || res.status === 403) { var e = Error("denied"); e.code = res.status; throw e; }
-      if (!res.ok) throw Error("HTTP " + res.status);
-      if (res.status === 204) return {};
-      return res.json();
-    }, function (e) { if (timer) clearTimeout(timer); throw e; });
+  function stError(e){
+    if(e&&e.code===401)return "SmartThings token expired. Replace it in Devices.";
+    if(e&&e.code===403)return "Check permission to read and control devices in SmartThings.";
+    if(e&&e.code===404)return "This device was removed. Refresh the device list.";
+    if(e&&e.code===429)return "SmartThings is busy. Wait a minute before refreshing.";
+    return "SmartThings did not confirm the change. Check the connection and refresh.";
+  }
+  async function stApi(path,opts){
+    opts=opts||{};
+    if(!/^\/v1\//.test(path))throw Error("Invalid SmartThings path");
+    var ctrl=new AbortController(),timer=setTimeout(function(){ctrl.abort();},opts.ms||9000);
+    try{
+      var init={method:opts.method||"GET",cache:"no-store",redirect:"error",credentials:"omit",headers:{Authorization:"Bearer "+(opts.token||CONFIG.smartthings.token)},signal:ctrl.signal};
+      if(opts.body){init.body=JSON.stringify(opts.body);init.headers["Content-Type"]="application/json";}
+      var res=await fetch(ST_BASE+path,init);
+      if(!res.ok){var e=Error("SmartThings HTTP "+res.status);e.code=res.status;throw e;}
+      return res.status===204?{}:await res.json();
+    }finally{clearTimeout(timer);}
+  }
+  async function stPages(path){
+    var all=[],seen=new Set();
+    while(path){
+      if(seen.has(path)||seen.size>=40)throw Error("Incomplete SmartThings list");
+      seen.add(path);
+      var page=await stApi(path,{ms:13000});
+      if(!Array.isArray(page.items))throw Error("Incomplete SmartThings list");
+      all=all.concat(page.items);
+      var next=page._links?.next?.href||page.links?.next?.href;
+      if(!next)break;
+      var url=new URL(next,ST_BASE+path);
+      if(url.origin!==ST_BASE||url.pathname!==path.split("?")[0])throw Error("Invalid SmartThings page");
+      path=url.pathname+url.search;
+    }
+    return all;
   }
   // Merges a device's metadata with its live status and health into the shape stNormalize expects.
-  function stBuildDevice(item) {
+  function stBuildDevice(item,fast) {
     return Promise.all([
-      stApi("/v1/devices/" + item.deviceId + "/status", { ms: 6000 }).then(null, function () { return null; }),
-      stApi("/v1/devices/" + item.deviceId + "/health", { ms: 5000 }).then(null, function () { return null; })
+      stApi("/v1/devices/" + item.deviceId + "/status", { ms: 5500 }),
+      fast?null:stApi("/v1/devices/" + item.deviceId + "/health", { ms: 5000 }).then(null, function () { return null; })
     ]).then(function (r) {
       var status = r[0], health = r[1];
       var comps = (item.components || []).map(function (comp) {
@@ -130,7 +147,7 @@
     });
   }
   function stReadRooms(items) {
-    if (Date.now() - stState.roomsAt < 600000) return Promise.resolve();
+    if (Date.now() - stState.roomsAt < 90000) return Promise.resolve();
     stState.roomsAt = Date.now();
     var locs = [], i;
     for (i = 0; i < items.length && locs.length < 4; i++) { var l = items[i].locationId; if (l && locs.indexOf(l) < 0) locs.push(l); }
@@ -142,28 +159,33 @@
       stState.rooms = rooms;
     }, function () { stState.roomsAt = Date.now() - 570000; });
   }
-  async function stList() {
-    var listed = await stApi("/v1/devices", { ms: 13000 });
-    var items = (listed.items || []).filter(function (x) { return x.components && x.components.length; });
-    stState.meta = {};
-    for (var i = 0; i < items.length; i++) stState.meta[items[i].deviceId] = items[i];
+  async function stList(){
+    var generation=stEpoch,listed=await stPages("/v1/devices"),meta={};
+    if(generation!==stEpoch)throw Error("Account or devices changed");
+    listed.forEach(item=>{if(item.deviceId&&item.components?.length)meta[item.deviceId]=item;});
+    var items=Object.values(meta),idx=0,live=[],denied=null;
     await stReadRooms(items);
-    var devices = [], idx = 0;
-    async function worker() {
-      while (idx < items.length) {
-        var item = items[idx++], norm = stNormalize(await stBuildDevice(item));
-        if (norm) devices.push(norm);
+    async function worker(){
+      while(idx<items.length&&!denied){
+        var item=items[idx++],id=item.deviceId;
+        try{
+          var d=stNormalize(await stBuildDevice(item));
+          if(d)live.push(d);
+        }catch(e){
+          if(e.code===404){delete meta[id];continue;}
+          if(e.code===401||e.code===429){denied=e;return;}
+          live.push({id:id,name:item.label||item.name||id,room:stState.rooms[item.roomId]||"",kind:item.deviceTypeName||"Device",state:"Unavailable",can:false,controls:[]});
+        }
       }
     }
-    var workers = [];
-    for (var w = 0; w < 6; w++) workers.push(worker());
-    await Promise.all(workers);
-    devices.sort(function (a, b) { return a.name.localeCompare(b.name); });
-    stState.devices = devices; stState.stamp = Date.now();
-    return devices;
+    await Promise.all([worker(),worker(),worker(),worker()]);
+    if(denied)throw denied;
+    live.sort((a,b)=>a.name.localeCompare(b.name));
+    if(generation===stEpoch){stState.meta=meta;stState.devices=live;stState.stamp=Date.now();}
+    return live;
   }
   async function stListScenes() {
-    var r = await stApi("/v1/scenes", { ms: 9000 });
+    var r = {items:await stPages("/v1/scenes")};
     stState.scenes = (r.items || []).filter(function (x) { return x.sceneId && x.sceneName; }).map(function (x) { return { id: x.sceneId, name: String(x.sceneName).slice(0, 40) }; });
     return stState.scenes;
   }
@@ -171,18 +193,20 @@
     if (stState.pending[id]) return { error: "A change is already in progress." };
     stState.pending[id] = true;
     try {
-      if (Date.now() - stState.stamp > 20000 || !stState.devices.length) await stList();
+      if (!stState.meta[id]) await stList();
       var target = null, i;
       for (i = 0; i < stState.devices.length; i++) if (stState.devices[i].id === id) { target = stState.devices[i]; break; }
       if (!target || !target.controls.length) return { error: "Device offline or read only. Refresh to check." };
       var cmd;
       try { cmd = stCommandFor(target, type, value); } catch (e) { return { error: "This device does not support that change." }; }
       var reply = await stApi("/v1/devices/" + id + "/commands", { method: "POST", body: { commands: [cmd] }, ms: 9000 });
-      if (reply && reply.results && reply.results.some(function (x) { return ["FAILED", "REJECTED", "ERROR"].indexOf(x.status) >= 0; })) return { error: "SmartThings rejected this change." };
-      var meta = stState.meta[id], pauses = [250, 650, 1200];
+      if (reply?.results?.some(x=>/fail|reject|error|denied/i.test(x.status))) return { error: "SmartThings rejected this change." };
+      var meta = stState.meta[id], pauses = [300, 650, 1250, 1800];
       for (i = 0; i < pauses.length; i++) {
         await new Promise(function (res) { setTimeout(res, pauses[i]); });
-        var actual = stNormalize(await stBuildDevice(meta));
+        var actual;
+        try{actual=stNormalize(await stBuildDevice(meta,true));}
+        catch(e){if(e.code||i===pauses.length-1)throw e;continue;}
         if (actual && actual.id === id) {
           actual.room = actual.room || target.room;
           if (stReached(actual, type, value)) {
@@ -193,8 +217,7 @@
       }
       return { error: "Change not confirmed. Refresh to check the device." };
     } catch (err) {
-      if (err && (err.code === 401 || err.code === 403)) return { error: "SmartThings access denied. Check the token permissions." };
-      return { error: "No confirmation. Refresh to check the device." };
+      return {error:stError(err)};
     } finally { delete stState.pending[id]; }
   }
   async function stDirect(payload) {
@@ -215,7 +238,7 @@
       var value = payload.op === "set" ? payload.value : payload.op;
       return await stControl(payload.id, type, value);
     } catch (err) {
-      if (err && (err.code === 401 || err.code === 403)) return { error: "SmartThings access denied. Check the token permissions." };
-      return { error: "SmartThings unavailable. Check the internet connection and token." };
+      return {error:stError(err)};
+
     }
   }

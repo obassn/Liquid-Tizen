@@ -1,0 +1,14 @@
+#localDim{position:fixed;inset:0;pointer-events:none;background:#000;z-index:50000}
+.displayTools{display:flex;align-items:stretch;gap:14px;margin:12px 0}
+.displayTools button{flex:1;background:#ffffff16;border:2px solid transparent;color:#fff;border-radius:20px;text-align:left;padding:14px 18px;font:inherit;font-size:23px}
+.displayTools button.sel{border-color:white;background:#ffffff38}
+.displayTools b,.displayTools small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:380px}
+.displayTools small{font-size:20px;color:#daf4ff}
+#tokenEditor{position:fixed;inset:0;background:#030619d9;z-index:60000;display:flex;align-items:center;justify-content:center}
+#tokenEditor form{background:#19243a;padding:3vw;border:1px solid #ffffff80;border-radius:2vw;width:54vw;color:white;font-size:1.55vw;line-height:1.4}
+#tokenEditor input,#tokenEditor button{font:inherit;background:#364966;color:white;padding:.7vw 1.4vw;border-radius:.9vw;margin:1vw 1vw 0 0;border:2px solid transparent}
+#tokenEditor input{width:93%}
+#tokenEditor :focus{border-color:white;background:#26344f}
+#tokenEditor [role=status]{color:#ffcca2}
+
+.qSound .hSlide[data-f="slide:brightness"] span,.qSound .hSlide[data-f="slide:sleepMinutes"] span{width:205px;font-size:23px}

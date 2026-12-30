@@ -1,7 +1,7 @@
   // SmartThings: the devices, what can be changed on them, and how they are drawn.
   // The full page and the small window on Home share everything here.
   var things=document.getElementById("things"),thingsOpen=false,devices=[],stScenes=[],stAt=0,stScenesAt=0,stBusy=false,stVersion=0,stMessage="",stEpoch=0,stPoll=0;
-  var stBack={},stErrorAt=0,stPending=new Set(),stQueue={},stTimers={};
+  var stRefreshAgain=false,stBack={},stErrorAt=0,stPending=new Set(),stQueue={},stTimers={};
   var stView={focus:"",detail:"",menu:"",moving:"",look:"",edit:false,build:"",room:"",sheet:null,shift:"",place:"",sure:false},stHold=0,stPressed=false;
   if(!Array.isArray(prefs.stOrder))prefs.stOrder=[];
   if(!Array.isArray(prefs.stHidden))prefs.stHidden=[];
@@ -12,7 +12,6 @@
 
   // ---- model
   function device(id){return devices.find(function(d){return d.id===id;});}
-  // A bridge that has not been updated only reports power and brightness.
   function controlsOf(d){
     if(!d)return [];
     if(d.controls)return d.controls;
@@ -25,7 +24,7 @@
   function hasMore(d){return controlsOf(d).some(function(c){return c.type!=="power";});}
   function sortedDevices(hidden){
     function rank(d){var i=prefs.stOrder.indexOf(d.id);return i<0?1000+devices.indexOf(d):i;}
-    return devices.filter(function(d){return prefs.stHidden.includes(d.id)===!!hidden;}).sort(function(a,b){return rank(a)-rank(b);});
+    return devices.filter(function(d){return (prefs.stHidden.includes(d.id)||prefs.homeOut.includes(d.id))===!!hidden;}).sort(function(a,b){return rank(a)-rank(b);});
   }
   function favorites(){
     var shown=sortedDevices();
@@ -66,13 +65,13 @@
       if(result.error)throw {text:result.error};
       var actual=result.device;
       if(!actual||actual.id!==id)throw {};
-      var old=device(id);actual.tone=old&&old.tone;
+      var old=device(id);actual.tone=old&&old.tone;stBack[id]=JSON.stringify(actual);
       devices=devices.map(function(x){return x.id===id?actual:x;});
       Object.keys(queue).forEach(function(t){applyLocal(actual,t,queue[t]);});
       stAt=Date.now();
       if(type==="shade"||type==="playback")setTimeout(function(){stAt=0;syncThings(true);},4000);
     }catch(e){
-      stMessage=e&&e.text||"No connection to the bridge. The change was not confirmed.";
+      stMessage=e&&e.text||"The device did not confirm this change.";
       stQueue[id]={};clearTimeout(stTimers[id]);stErrorAt=Date.now();
       if(stBack[id]){var before=JSON.parse(stBack[id]);devices=devices.map(function(x){return x.id===id?before:x;});}
       setTimeout(function(){syncThings(true);},300);
@@ -80,33 +79,42 @@
       stPending.delete(id);
       if(!Object.keys(stQueue[id]||{}).length)delete stBack[id];
       paintHome();
-      if(Object.keys(stQueue[id]||{}).length)stFlush(id);
+      if(Object.keys(stQueue[id]||{}).length)stFlush(id);else if(stRefreshAgain&&!stPending.size&&!stBusy){stRefreshAgain=false;syncThings(false);}paintSim();
     }
   }
   async function syncThings(quiet){
-    if(stBusy||stPending.size)return;
+    if(stBusy||stPending.size){if(!quiet)stRefreshAgain=true;return;}
     var epoch=stEpoch;stBusy=true;
-    if(!quiet){stMessage="";paintHome();}
+    if(!quiet){stState.roomsAt=stScenesAt=0;stMessage="";paintHome();}
     try{
       var result=await talk({op:"list"});
-      if(epoch!==stEpoch)return;
+      if(epoch!==stEpoch){stRefreshAgain=true;return;}
       if(result.error)throw {text:result.error};
       if(!Array.isArray(result.devices))throw {};
       var tones={};devices.forEach(function(d){tones[d.id]=d.tone;});
-      stVersion=result.version||1;devices=result.devices;devices.forEach(function(d){d.tone=tones[d.id];});
+      stVersion=result.version||1;
+      devices=JSON.parse(JSON.stringify(result.devices));
+      const ids=new Set(devices.map(d=>d.id));
+      for(const field of ["stFav","stOrder","stHidden","homeOut"])if(Array.isArray(prefs[field]))prefs[field]=prefs[field].filter(id=>ids.has(id));
+      for(const field of ["stPlace","stLook"])for(const id of Object.keys(prefs[field]||{}))if(!ids.has(id))delete prefs[field][id];
+      if(stView.detail&&!ids.has(stView.detail))stView.detail=stView.look="";
+      if(stView.sheet?.id&&!ids.has(stView.sheet.id)&&!prefs.homeItems.some(x=>x.id===stView.sheet.id))stView.sheet=null;
+      autoMemo=null;houseFresh=false;
+      if(prefs.controlTV&&!ids.has(prefs.controlTV)){prefs.controlTV="";cancelSleep();}
+      devices.forEach(function(d){d.tone=tones[d.id];});
       stAt=Date.now();if(!quiet||Date.now()-stErrorAt>6000)stMessage="";
       if(result.version>=2&&Date.now()-stScenesAt>600000){
         stScenesAt=Date.now();
-        talk({op:"scenes"}).then(function(x){if(Array.isArray(x.scenes)){stScenes=x.scenes;paintHome();}}).catch(function(){});
+        talk({op:"scenes"}).then(function(x){if(epoch===stEpoch&&Array.isArray(x.scenes)){stScenes=x.scenes;paintHome();}}).catch(function(){});
       }
-    }catch(e){if(epoch===stEpoch&&(!quiet||!devices.length))stMessage=e&&e.text||"The bridge is not reachable. Is the computer switched on?";}
-    finally{stBusy=false;paintHome();}
+    }catch(e){if(epoch===stEpoch&&(!quiet||!devices.length))stMessage=e&&e.text||"Could not refresh SmartThings. Check the TV connection.";}
+    finally{stBusy=false;paintHome();paintSim();if(stRefreshAgain&&!stPending.size){stRefreshAgain=false;syncThings(false);}}
   }
-  onReady(function(){if(hasTizen())setTimeout(function(){if(!thingsOpen&&!document.hidden)syncThings(true);},4500);});
+  onReady(function(){if(hasTizen()&&CONFIG.smartthings?.token)setTimeout(function(){if(!thingsOpen&&!document.hidden)syncThings(true);},4500);});
   function watchThings(on){
     clearInterval(stPoll);
     if(!on)return;
-    if(Date.now()-stAt>12000)syncThings(devices.length>0);
+    syncThings(false);
     stPoll=setInterval(function(){
       if(!thingsOpen&&quick!=="things"){clearInterval(stPoll);return;}
       if(!document.hidden&&Date.now()-stAt>12000&&Date.now()-lastInputAt>3000)syncThings(true);
@@ -116,7 +124,7 @@
     var scene=stScenes.find(function(s){return s.id===id;});if(!scene||stPending.has(id))return;
     stPending.add(id);stMessage="Starting… · "+scene.name;paintHome();
     try{var x=await talk({op:"scene",id:id});stMessage=x.error||"Started · "+scene.name;}
-    catch(e){stMessage="The bridge is not reachable.";}
+    catch(e){stMessage="Could not reach SmartThings.";}
     stPending.delete(id);paintHome();
     setTimeout(function(){stAt=0;syncThings(true);},1500);
   }
@@ -319,7 +327,10 @@
       if(rest==="fav")toggleFavorite(target);
       if(rest==="look"){openLook(target);return;}
       if(rest==="hide"){
-        prefs.stHidden=prefs.stHidden.includes(target)?prefs.stHidden.filter(function(x){return x!==target;}):prefs.stHidden.concat(target);
+        if(prefs.homeOut.includes(target)||prefs.stHidden.includes(target)){
+          prefs.homeOut=prefs.homeOut.filter(x=>x!==target);
+          prefs.stHidden=prefs.stHidden.filter(x=>x!==target);
+        }else prefs.stHidden.push(target);
         savePrefs();
       }
       paintHome();
@@ -402,7 +413,7 @@
     houseElement();housePlan();
     var shown=stView.moving?sortedDevices():pageDevices(),grouped=sortMode()==="room"&&!stView.edit,hidden=stView.edit?sortedDevices(true):[];
     var on=devices.filter(isOn).length,away=devices.filter(function(d){return d.state==="Offline";}).length;
-    var note=stMessage||(stBusy?"Refreshing…":stAt?(stVersion===1?"Update the bridge on your computer for room names and colours.":"Updated "+localClock.format(stAt)):"");
+    var note=stMessage||(stBusy?"Refreshing…":stAt?("Updated "+localClock.format(stAt)):"");
     var out='<header><div><h1>'+(stView.edit?"Edit devices":"SmartThings")+'</h1><p>'+(stView.edit?"Move, hide or change a device":devices.length?"Devices · "+devices.length+"　 On · "+on+(away?"　 Offline · "+away:""):"")+'</p></div>'+
       '<nav>'+(stView.edit?"":'<button data-f="refresh">Refresh</button><button data-f="sort">Sort: '+sorts[sortMode()]+'</button>')+'<button data-f="edit" class="'+(stView.edit?"chosen":"")+'">'+(stView.edit?"Done":"Edit list")+'</button>'+(stView.edit?"":'<button data-f="build">Edit home</button><button data-f="app">Samsung app</button>')+'</nav></header>';
     if(stScenes.length&&!stView.edit)out+='<div class="hScenes">'+stScenes.slice(0,5).map(function(s){return '<button data-f="scene:'+safeText(s.id)+'">'+glyph('M8 5l11 7-11 7Z')+'<span>'+safeText(s.name)+'</span></button>';}).join("")+'</div>';
@@ -415,7 +426,7 @@
     var d=device(stView.look||stView.detail),behind='<div class="hBase'+(d?" away":"")+'">'+out.replace(/data-f=/g,"data-g=")+'</div>';
     if(d)out=behind+'<aside class="hSheet hScroll">'+(stView.look?lookView(d):detailView(d))+'</aside>';
     else if(stView.menu&&device(stView.menu)){
-      var m=stView.menu,isHidden=prefs.stHidden.includes(m);
+      var m=stView.menu,isHidden=prefs.stHidden.includes(m)||prefs.homeOut.includes(m);
       out=behind+'<aside class="hMenu"><h2>'+safeText(device(m).name)+'</h2>'+(isHidden?"":'<button data-f="menu:move">Move</button><button data-f="menu:look">Change appliance</button><button data-f="menu:fav">'+(isFavorite(m)?"Remove from Home":"Show on Home")+'</button>')+'<button data-f="menu:hide">'+(isHidden?"Show again":"Hide")+'</button></aside>';
     }
     var open=d?(stView.look?"look:":"detail:")+d.id:"";

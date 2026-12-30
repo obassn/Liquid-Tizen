@@ -82,7 +82,7 @@
   function wakeHome(){return endRest();}
   function justWoke(){return Date.now()-wokeAt<120;}
   function saverDue(){
-    if(!prefs.saver||resting||document.hidden)return;
+    if(videoWindowOpen||!prefs.saver||resting||document.hidden)return;
     var still=Date.now()-lastInputAt;
     if(still<prefs.saver*1000)return;
     // Other pages may be left open for reading, but not for longer than ten minutes.

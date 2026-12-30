@@ -1,5 +1,6 @@
   var wpAction=false,wpHeart=document.getElementById("wallHeart");
   var wpSources=raw(["Favorites","Live","Mountains","Coasts","Forests","Wildlife","Cities","Waters","Winter","Night"]);
+  if(uploadedPhotos.length)wpSources.unshift("My photos");
   var wpIntervals=[1,5,15,30,60,180,360,720,1440],wpTimer=0,wpBag=[];
   function favoriteWP(w){return prefs.favoriteIds.indexOf(w.id)>=0;}
   function belongsWP(w,source){
@@ -137,6 +138,7 @@
   }
   wpHeart.addEventListener("click",function(e){e.stopPropagation();tabsWP=false;markWP();});
   var groupsWP=raw(["All","Live","Favorites","Mountains","Coasts","Forests","Wildlife","Cities","Waters","Winter","Night"]);
+  if(uploadedPhotos.length)groupsWP.splice(1,0,"My photos");
   var categoryWP=0,pageWP=0,tabsWP=false,itemsWP=[],visibleWP=[],previewTimer;
   var tabs=document.getElementById("wallTabs"),wallPreviewImage=document.getElementById("previewPhoto");
   function pagesWP(){return Math.max(1,Math.ceil(itemsWP.length/6));}

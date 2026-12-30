@@ -77,11 +77,11 @@ var steps = [
         '<h2>App icon</h2><div class="icons">' + data.icons.map(function (n) { return '<button data-icon="' + n + '" aria-label="' + n + '" class="' + (pick.icon === n ? "on" : "") + '"><img src="icons/' + n + '.png" alt=""></button>'; }).join("") +
         '<button data-icon="own" class="' + (pick.icon === "own" ? "on" : "") + '">' + (pick.iconData ? '<img src="' + pick.iconData + '" alt="Your picture">' : "Own picture") + '</button></div><input type="file" id="file" accept="image/*" hidden>' +
         '<label class="field" style="margin-top:22px">Language<select id="lang">' + options([["", "Same as the TV"]].concat(data.options.languages), pick.language) + "</select></label></div>" +
-        '<div class="tv" aria-hidden="true"><div><time>' + new Date().toTimeString().slice(0, 5) + '</time><small id="tvname"></small><div class="dock"><img id="tvicon" src="icons/home.png" alt=""><i></i><i></i><i></i><i></i></div></div></div></div>' + noteBox();
+        '<div class="tv" aria-hidden="true"><div><time>' + new Date().toTimeString().slice(0, 5) + '</time><small id="tvname"></small><div class="dock"><img id="tvicon" src="icons/home.png" alt=""><i></i><i></i><i></i><i></i></div></div></div></div>' + backgroundForm() + noteBox();
     },
     bind: function () {
       function preview() { $("#tvname").textContent = pick.name; $("#tvicon").src = iconURL(); }
-      preview();
+      preview(); bindBackgrounds(pick);
       $("#name").oninput = function () { pick.name = this.value; save(); preview(); frame(); };
       $("#lang").onchange = function () { pick.language = this.value; save(); };
       $(".icons").onclick = function (e) {
@@ -163,17 +163,13 @@ var steps = [
         '<li><b>Paste the Client ID</b><div class="row" style="margin-top:6px"><input class="grow" id="client" style="flex:1" placeholder="32 characters" value="' + esc(pick.spotifyId) + '"><button id="spotify">' + (data.spotify ? "Connect again" : "Connect Spotify") + "</button></div>" + (data.spotify ? "<p class='state-ok'>Connected</p>" : "") + "</li></ol>" +
         "<h2>SmartThings devices</h2><p>Control lamps, plugs and other devices from the home screen.</p>" +
         "<p><b>Easiest, no computer needed:</b> paste a SmartThings Personal Access Token. Create one at " + link("https://account.smartthings.com/tokens", "account.smartthings.com/tokens") + " and tick Devices (list, read, execute), Scenes (read, execute) and Locations (read).</p>" +
-        '<div class="row" style="margin-top:8px"><input class="grow" id="sttoken" style="flex:1" placeholder="Personal Access Token" value="' + esc(pick.smartToken || "") + '"></div>' +
-        (pick.smartToken ? "<p class='state-ok'>Token saved. No computer bridge needed.</p>" : "") +
-        "<p style='margin-top:14px;font-size:14px;opacity:.75'>Or run a computer bridge instead (a small program on a computer that stays on, with " + link("https://nodejs.org", "Node.js") + " 24 or newer):</p>" +
-        '<label class="check"><input type="checkbox" id="bridge"' + (pick.bridge ? " checked" : "") + "><span>Use the computer bridge</span></label>" +
-        (pick.bridge && bridgeFolder ? "<p style='margin-top:12px'>Open a terminal in this folder and run the three commands. The second one opens Samsung’s sign-in.</p><pre>cd \"" + esc(bridgeFolder) + "\"\nnpm install\nnpm run login\nnpm start</pre>" : "") + noteBox();
+        '<div class="row" style="margin-top:8px"><input class="grow" id="sttoken" type="password" style="flex:1" placeholder="Personal Access Token" value="' + esc(pick.smartToken || "") + '"></div>' +
+        "<p>New tokens normally expire in 24 hours. Replace them on the TV in Devices or here in Connections. Your TV connects directly to SmartThings.</p>" + noteBox();
     },
     bind: function () {
       $("#client").oninput = function () { pick.spotifyId = this.value.trim(); save(); };
       $("#spotify").onclick = function () { busy(this, "Waiting for Spotify…", async function () { await saveNow(); await api("spotify", { client: pick.spotifyId }); var job = await follow(function () {}); if (job.error) throw Error(job.error); data.spotify = true; draw(); }); };
       $("#sttoken").oninput = function () { pick.smartToken = this.value.trim(); save(); };
-      $("#bridge").onchange = async function () { pick.bridge = this.checked; save(); try { bridgeFolder = pick.bridge ? (await api("bridge", {})).folder : ""; note = null; draw(); } catch (e) { pick.bridge = false; save(); draw(); tell(e.message); } };
     } },
 
   { name: "Certificate", ok: function () { return tv && tv.expires; }, why: "The TV only accepts apps with a certificate made for it.",
@@ -331,6 +327,7 @@ async function tvInfo(t) {
       if (k === "guide" || k === "remote") return openSection(t,k);
       if (k === "debloat") return debloatPage(t);
       if (k === "edit") return editName(t, $("#editor"));
+      if(k==="photos")return editPhotos(t,$("#editor"));
       if (k === "extras") return editExtras(t, $("#editor"));
       if(!await approved(b.textContent,"Install Clean Home "+data.appVersion+" on "+(t.name||t.ip)+"?"))return;
       page.querySelectorAll("button").forEach(function (x) { x.disabled = true; });
@@ -384,7 +381,7 @@ function editName(t, host) {
 function editExtras(t, host) {
   pick = JSON.parse(JSON.stringify(t.pick)); pick.newsIds = pick.newsIds || []; pick.newsCustom = pick.newsCustom || [];
   host.innerHTML = '<div class="card editor"><h3>Extras</h3>' +
-    '<label class="field">SmartThings token<input id="estk" placeholder="Personal Access Token" value="' + esc(pick.smartToken || "") + '"></label>' +
+    '<label class="field">SmartThings token<input id="estk" type="password" placeholder="Personal Access Token" value="' + esc(pick.smartToken || "") + '"></label>' +
     '<p style="font-size:13px;opacity:.7;margin-top:6px">Create one at <a href="https://account.smartthings.com/tokens" data-link>account.smartthings.com/tokens</a> (tick Devices, Scenes, Locations). Controls devices from the home screen, no computer needed.</p>' +
     '<label class="field" style="margin-top:14px">Spotify Client ID<input id="espi" placeholder="32 characters" value="' + esc(pick.spotifyId || "") + '"></label>' +
     '<div class="row" style="margin-top:8px"><button id="xspot">' + (data.spotify ? "Reconnect Spotify" : "Connect Spotify") + "</button>" + (data.spotify ? '<span class="state-ok" style="margin-left:10px">Connected</span>' : "") + "</div>" +

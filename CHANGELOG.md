@@ -2,13 +2,20 @@
 
 ## 1.1.0
 
-Clean Home Setup 1.1.0 includes TV app 1.6.1.
+Clean Home Setup 1.1.0 includes Clean Home 1.7.0 for Samsung TVs. Download the Setup file for your computer. Setup selects the right TV package.
+
+- Import up to 24 personal backgrounds using the file picker or drag and drop. Multiple photos rotate on the TV, even offline.
+- Devices adds brightness controls and a 5–180 minute SmartThings power-off timer. Home brightness is launcher-only when direct control is unavailable. The timer needs the launcher running and a selected, connected TV.
+- SmartThings refreshes device inventory, verifies commands and supports replacing tokens on the TV. Where to Watch can fall back to direct catalogue search. No running PC is required after installation.
+- Fixed dock glass alignment during wake and wallpaper changes. HDMI switching retries discovery, ignores stale callbacks and releases the video window on return.
+- Setup reads the TV app version from the package so it stays separate from the desktop version.
 
 - Redesigned the setup wizard, TV overview, app installer and device settings with a translucent interface and direct navigation.
 - Listen to one remote button and assign an installed app. Review existing shortcuts, change them or remove them.
 - Manage supported Vetro privacy, update, startup, performance and local network settings. Each change requires confirmation.
 - Compare standby, restart and Home behavior for each TV. Try the optional HDMI window in Console settings and press Back to return to Clean Home.
 - Advanced controls require a compatible Vetro dashboard. A standard Tizen 5.5 install supports the guided startup tests and one-time launch.
+- HDMI recovery, shortcuts, brightness and power-off were simulated. Physical behavior depends on your TV and firmware.
 - Windows builds are unsigned. macOS builds are ad hoc signed and not notarized.
 
 ## 1.0.0

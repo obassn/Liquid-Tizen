@@ -298,7 +298,7 @@
   window.addEventListener("resize", fit);
   document.addEventListener("keydown", onKeyDown);
   document.addEventListener("keydown", function (e) {
-    if(resting||justWoke()||mode||paperOpen||simOpen||thingsOpen||state.controlsOpen||state.suppressActivate||weatherOpen)return;
+    if(videoWindowOpen||sourceBusy||resting||justWoke()||mode||paperOpen||simOpen||thingsOpen||state.controlsOpen||state.suppressActivate||weatherOpen)return;
     if (e.keyCode === 403) { cycleWallpaper(1); e.preventDefault(); }
     else if (e.keyCode === 404) { cycleWallpaper(-1); e.preventDefault(); }
     

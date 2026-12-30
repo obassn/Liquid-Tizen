@@ -10,7 +10,8 @@
     return entry.data;
   }
   async function request(url,opts){
-    var r=await fetch(url,Object.assign({signal:AbortSignal.timeout(9000),credentials:"omit",referrerPolicy:"no-referrer"},opts));
+    var fallback=typeof AbortSignal.timeout==="function"?AbortSignal.timeout(10000):null;
+    var r=await fetch(url,Object.assign({signal:fallback,credentials:"omit",referrerPolicy:"no-referrer"},opts));
     if(!r.ok)throw Error("Unavailable");
     return r;
   }
@@ -107,17 +108,60 @@
 
   // ---- films and series (JustWatch)
   var filmQuery="query Lookup($term:String!,$country:Country!,$lang:Language!){popularTitles(country:$country,first:12,filter:{searchQuery:$term}){edges{node{objectType content(country:$country,language:$lang){title originalTitle originalReleaseYear posterUrl fullPath shortDescription} english:content(country:US,language:en){shortDescription} offers(country:$country,platform:WEB){monetizationType standardWebURL elementCount package{clearName} deeplinkURL(platform:TIZENOS)}}}}}";
-  function findFilms(query){
-    var term=query.trim().slice(0,90),country=prefs.country,lang=languageCode();
-    return cached(["films",country,lang,term.toLowerCase()].join(" "),900000,async function(){
-      async function ask(language){
-        var r=await request("https://apis.justwatch.com/graphql",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({query:filmQuery,variables:{term:term,country:country,lang:language}})});
-        return (await r.json()).data?.popularTitles?.edges;
+  // Some TVs allow a plain catalogue request but reject GraphQL POSTs.
+  // Read only the public search data. Never load the site's scripts into the launcher.
+  function watchURL(term,country){
+    var route=({DE:"de/Suche",AT:"at/Suche",GB:"uk/search",IT:"it/cerca",ES:"es/buscar",FR:"fr/recherche"})[country];
+    if(!route)route=(/^[A-Z]{2}$/.test(country)?country.toLowerCase():"us")+"/search";
+    return "https://www.justwatch.com/"+route+"?q="+encodeURIComponent(term.trim().slice(0,90));
+  }
+  async function watchSearch(term,country,signal){
+    var page=await (await request(watchURL(term,country),{signal:signal})).text();
+    var match=page.length<6000000&&page.match(/<script[^>]+id="__NUXT_DATA__"[^>]*>([\s\S]*?)<\/script>/);
+    if(!match)throw Error("Search unavailable");
+    var data=JSON.parse(match[1]);
+    if(!Array.isArray(data)||data.length>120000)throw Error("Invalid search");
+    var cache=data.find(x=>x&&typeof x==="object"&&!Array.isArray(x)&&Object.keys(x).some(k=>k.startsWith("Offer:")));
+    if(!cache)throw Error("Missing offers");
+    function ref(i){
+      var v=data[i],key=data[v?.__ref];
+      return typeof key==="string"&&Object.prototype.hasOwnProperty.call(cache,key)?data[cache[key]]:v;
+    }
+    var rows=[];
+    for(var key of Object.keys(cache)){
+      if(!/^(Movie|Show):/.test(key))continue;
+      var item=data[cache[key]],fields=Object.keys(item||{});
+      var field=prefix=>fields.find(k=>k.startsWith(prefix+"(")&&k.includes('"country":"'+country+'"'));
+      var c=data[item[field("content")]],links=data[item[field("offers")]];
+      if(!c||typeof data[c.title]!=="string"||!Array.isArray(links))continue;
+      var offers=[];
+      links.slice(0,160).forEach(i=>{
+        var offer=ref(i),name=data[ref(offer?.package)?.clearName],url=data[offer?.standardWebURL];
+        if(typeof name==="string"&&typeof url==="string"&&url.startsWith("https://")){
+          offers.push({standardWebURL:url,monetizationType:data[offer.monetizationType],package:{clearName:name}});
+        }
+      });
+      rows.push({node:{objectType:data[item.objectType],content:{title:data[c.title],posterUrl:data[c.posterUrl],originalReleaseYear:data[c.originalReleaseYear]},offers:offers}});
+      if(rows.length===12)break;
+    }
+    if(!rows.length)throw Error("No search data");
+    return rows;
+  }
+  function findFilms(query,signal){
+    var term=query.trim().slice(0,90),country=String(prefs.country||"GB").toUpperCase(),lang=languageCode();
+    return (async function(){
+      async function ask(language,simple){
+        var r=await request("https://apis.justwatch.com/graphql",{signal:signal,method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({query:simple?filmQuery.replace("deeplinkURL(platform:TIZENOS)",""):filmQuery,variables:{term:term,country:country,lang:language}})});
+        return (await r.json()).data?.popularTitles?.edges||null;
       }
-      var edges=await ask(lang);
-      if(!Array.isArray(edges)&&lang!=="en")edges=await ask("en");
+      var edges;
+      try{edges=await ask(lang,false);}catch(e){if(signal?.aborted)throw e;}
+      if(!Array.isArray(edges)&&edges!==undefined&&!signal?.aborted){
+        try{edges=await ask("en",true);}catch(e){if(signal?.aborted)throw e;}
+      }
+      if(!Array.isArray(edges)&&term&&!signal?.aborted)edges=await watchSearch(term,country,signal);
       if(!Array.isArray(edges))throw Error("Catalogue unavailable");
-      return edges.map(function(edge){
+      return edges.filter(edge=>edge?.node?.content).map(function(edge){
         var node=edge.node,c=node.content,groups=new Map();
         (node.offers||[]).forEach(function(offer){
           var type=({FREE:"Free",ADS:"With ads",FLATRATE:"Subscription",RENT:"Rent",BUY:"Buy"})[offer.monetizationType],name=offer.package?.clearName;
@@ -130,11 +174,11 @@
           var key=name+"|"+type,old=groups.get(key);
           if(!old||offer.elementCount>old.seasons)groups.set(key,{name:name,type:type,url:offer.standardWebURL,seasons:offer.elementCount||0,tizen:tizenLink});
         });
-        return {title:c.title,original:c.originalTitle,year:c.originalReleaseYear,description:(c.shortDescription||node.english?.shortDescription||"").trim().slice(0,800),
+        return {title:c.title,original:c.originalTitle,year:c.originalReleaseYear,description:(node.english?.shortDescription||c.shortDescription||"").trim().slice(0,800),
           poster:c.posterUrl?.startsWith("/poster/")?"https://images.justwatch.com"+c.posterUrl.replace("{profile}","s276").replace("{format}","webp"):"",
           kind:node.objectType==="SHOW"?"Series":"Movie",offers:Array.from(groups.values())};
       }).filter(function(x){return x.title;});
-    });
+    })();
   }
 
   // ---- photo of the day (Bing)

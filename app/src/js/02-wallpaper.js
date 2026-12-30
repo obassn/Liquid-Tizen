@@ -1,5 +1,9 @@
   // ---- live wallpaper (test) ----
   var WALLPAPERS = wallpaperCatalog;
+  var uploadedPhotos=(CONFIG.pictures||[]).filter(function(p){return /^user-[a-f0-9]{20}$/.test(p.id)&&p.file==="wallpapers/"+p.id+".jpg";});
+  uploadedPhotos.forEach(function(p,i){
+    WALLPAPERS.splice(i+1,0,{id:p.id,file:p.file,name:p.name||"My photo",category:"My photos",still:true,personal:true});
+  });
   var wallpaperIndex = 0;
   var stillActive = 0;
   var stillLoadToken = 0;

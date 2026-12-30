@@ -221,7 +221,7 @@ func TestCertificateAndInstall(t *testing.T) {
 		t.Fatalf("%d references for %d files", n, len(z.File))
 	}
 
-	if len(s.tvs) != 1 || s.tvs[0].Version != Version || s.tvs[0].Pick.Icon != "moon" {
+	if len(s.tvs) != 1 || s.tvs[0].Version == "" || s.tvs[0].Version != widgetVersion([]byte(read("config.xml"))) || s.tvs[0].Pick.Icon != "moon" {
 		t.Fatal("the TV was not remembered", s.tvs)
 	}
 	// An update finds the TV by its ID and keeps the choices and the stamp.

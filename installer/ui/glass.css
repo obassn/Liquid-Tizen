@@ -128,3 +128,8 @@ dialog .plain{font-size:22px}.row.end,dialog .row{justify-content:flex-end;margi
 @media(max-height:710px){.brand{padding-bottom:10px}aside.glass{padding-top:14px}#steps button,nav button{min-height:35px;padding-block:5px}nav{padding-block:10px}#page{padding-top:21px}.intro{padding-bottom:14px}.intro .displayArt{width:31%}.footline{margin:5px 0}h2{margin:18px 0 8px}}
 @media(max-width:980px){#steps button span{display:inline}.look,.news{grid-template-columns:1fr}.actions{grid-template-columns:1fr}.intro{gap:12px}.intro h1{font-size:30px}#page{padding-inline:24px}.tvrow,nav button{font-size:14px;padding-inline:8px}.groups{max-height:175px}.setting{gap:10px}.package{padding:14px}.brand b{font-size:17px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.photoDrop{margin:16px 0}.photoDrop .symbol{width:30px;height:30px;color:var(--accent)}
+#photoGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(136px,1fr));gap:12px;margin:12px 0 20px}
+#photoGrid figure{position:relative;min-width:0}#photoGrid img{width:100%;aspect-ratio:16/9;border-radius:11px;object-fit:cover}
+#photoGrid button{position:absolute;right:5px;top:5px;padding:2px;width:27px;height:27px;border-radius:50%;background:#101627cf}
+#photoGrid figcaption{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--soft);font-size:13px}

@@ -52,7 +52,7 @@
     tickerStart();
   }
   function homeCovered(){
-    return document.hidden||restDeep||mode||paperOpen||simOpen||state.view!=="home"||state.controlsOpen||state.wallOpen||thingsOpen||weatherOpen;
+    return videoWindowOpen||document.hidden||restDeep||mode||paperOpen||simOpen||state.view!=="home"||state.controlsOpen||state.wallOpen||thingsOpen||weatherOpen;
   }
   // The headlines wait while the remote is in use.
   var tickerRest=0;
@@ -72,7 +72,7 @@
       if(covered&&tickerMotion.playState==="running")tickerMotion.pause();
       else if(!covered&&tickerMotion.playState==="paused")tickerMotion.play();
     }else if(!covered&&tickerStart)tickerStart();
-    var sleeping=document.hidden||state.controlsOpen||state.view!=="home"||simOpen||paperOpen||!!mode||thingsOpen||weatherOpen;
+    var sleeping=videoWindowOpen||document.hidden||state.controlsOpen||state.view!=="home"||simOpen||paperOpen||!!mode||thingsOpen||weatherOpen;
     fx.classList.toggle("sleeping",sleeping);
     if(sleeping){cancelAnimationFrame(artFrame);clearTimeout(artDelay);artFrame=0;}
     else if(activeArt&&!artFrame)displayArt({live:true,id:activeArt});

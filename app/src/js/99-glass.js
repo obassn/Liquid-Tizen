@@ -20,7 +20,10 @@
     var base=stage.getBoundingClientRect(),scale=1920/base.width;
     return surfaces.map(function(node){
       var q=node.getBoundingClientRect();
-      return {x:(q.x-base.x)*scale,y:(q.y-base.y)*scale,w:q.width*scale,h:q.height*scale};
+      // The tray translates during wake. Cache its layout position, never a transition frame.
+      var y=0,at=node;
+      while(at&&at!==stage){y+=at.offsetTop;at=at.offsetParent;}
+      return {x:Math.round((q.left-base.left)*scale),y:at===stage?y:Math.round((q.top-base.top)*scale),w:node.offsetWidth,h:node.offsetHeight};
     });
   }
   function lens(photo,box){
@@ -79,7 +82,7 @@
       drawn=layer._key;show(layer);
     }catch(e){drawn="";show(null);}
   }
-  function schedule(){next=null;clearTimeout(timer);timer=setTimeout(draw,120);}
+  function schedule(){job++;next=null;clearTimeout(timer);timer=setTimeout(draw,120);}
   // Used by the wallpaper change: prepare the new glass unseen, then fade it in with the photo.
   window.prepareGlass=async function(img){
     var mine=++job;next=null;clearTimeout(timer);
@@ -88,7 +91,7 @@
   };
   window.fadeGlass=function(timing){
     var layer=next;next=null;
-    if(!layer){schedule();return;}
+    if(!layer||!layer._key.endsWith(JSON.stringify(boxes()))){schedule();return;}
     var old=host.firstChild;
     if(!old){drawn=layer._key;show(layer);return;}
     host.appendChild(layer);drawn=layer._key;
@@ -98,6 +101,8 @@
   if(window.ResizeObserver){var watch=new ResizeObserver(schedule);surfaces.forEach(function(n){watch.observe(n);});}
   new MutationObserver(function(){if(!blocked()&&!next)schedule();}).observe(stage,{attributes:true,attributeFilter:["class"]});
   document.addEventListener("visibilitychange",schedule);
+  window.addEventListener("resize",schedule);
+  document.getElementById("tray").addEventListener("transitionend",function(e){if(e.target===this)schedule();});
   window.refreshGlass=schedule;
   // The wallpaper may have changed while the bars were away: do not bring back glass from the old one.
   window.dropGlass=function(){

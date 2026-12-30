@@ -23,6 +23,7 @@ jobs:
           cache-dependency-path: installer/go.sum
       - if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev zip
+      - run: node tools/runtime-test.cjs
       - run: ./build.sh
         env: {REPO: "${{ github.repository }}"}
       - uses: actions/upload-artifact@v4

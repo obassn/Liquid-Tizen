@@ -1,47 +1,74 @@
-  // Optional foreground HDMI video keeps the launcher alive underneath it.
-  var videoWindowOpen=false,videoGeneration=0,videoTimeout;
-  function closeVideoWindow(){
-    if(!videoWindowOpen)return;
-    videoWindowOpen=false;videoGeneration++;clearTimeout(videoTimeout);
-    try{tizen.tvwindow.hide(function(){},function(){});}catch(e){}
-    lastInputAt=Date.now();
+  // TVWindow may expose a non-numeric port label while a console wakes up.
+  var videoWindowOpen=false,sourceBusy=false,videoGeneration=0,videoTimeout,sourceRetry;
+  function hdmiNumber(source){
+    var type=String(source.type||"").toUpperCase(),name=String(source.name||"");
+    if(!/^HDMI/.test(type)&&!/^HDMI/i.test(name))return 0;
+    var m=String(source.number||"").match(/\d+/)||name.match(/HDMI[\s_-]*(\d+)/i)||type.match(/\d+/);
+    return m?Number(m[m.length-1]):0;
   }
-  function openVideoWindow(source){
-    var id=++videoGeneration;
-    videoWindowOpen=true;
-    function failed(){
-      if(id!==videoGeneration)return;
-      closeVideoWindow();toast("HDMI window unavailable. Try standard switching in Console settings.");
+  function closeVideoWindow(){
+    var active=videoWindowOpen;
+    ++videoGeneration;videoWindowOpen=sourceBusy=false;
+    clearTimeout(videoTimeout);clearTimeout(sourceRetry);
+    if(active){
+      try{tizen.tvwindow.hide(function(){},function(){});}catch(e){}
+      lastInputAt=Date.now();syncMotion();if(window.refreshGlass)refreshGlass();
     }
-    videoTimeout=setTimeout(failed,8000);
-    try{
-      tizen.tvwindow.setSource(source,function(){
-        if(id!==videoGeneration)return;
-        try{
-          tizen.tvwindow.show(function(){
-            if(id===videoGeneration)clearTimeout(videoTimeout);
-            else if(!videoWindowOpen)try{tizen.tvwindow.hide(function(){},function(){});}catch(e){}
-          },failed,["0%","0%","100%","100%"],"MAIN","FRONT");
-        }catch(e){failed();}
-      },failed);
-    }catch(e){failed();}
   }
   document.addEventListener("visibilitychange",function(){if(document.hidden)closeVideoWindow();});
   window.addEventListener("pagehide",closeVideoWindow);
   function switchSource(name) {
-    if (!hasTizen()) { toast(name.replace("HDMI","HDMI ")); return; }
-    if(window.tizen.tvwindow&&window.tizen.systeminfo){
+    if(!hasTizen()){toast(name.replace("HDMI","HDMI "));return;}
+    if(sourceBusy||videoWindowOpen)return;
+    var port=Number(name.replace(/\D/g,""));
+    if(!port||!tizen.tvwindow||!tizen.systeminfo){fallbackSource(name);return;}
+    var gen=++videoGeneration,round=0,win=tizen.tvwindow;
+    sourceBusy=true;
+    function valid(){return gen===videoGeneration&&!document.hidden;}
+    function fallback(){
+      if(!valid())return;
+      closeVideoWindow();fallbackSource(name);
+    }
+    function selected(){
+      if(!valid())return;
+      if(!prefs.hdmiInside){
+        try{
+          tizen.application.getCurrentApplication().hide();
+          closeVideoWindow();
+        }catch(e){fallback();}
+        return;
+      }
+      videoWindowOpen=true;syncMotion();
+      try{
+        win.show(function(){
+          if(!valid()){
+            if(!videoWindowOpen)try{win.hide(function(){},function(){});}catch(e){}
+            return;
+          }
+          clearTimeout(videoTimeout);sourceBusy=false;
+        },fallback,["0%","0%","100%","100%"],"MAIN","FRONT");
+      }catch(e){fallback();}
+    }
+    function retry(){
+      if(!valid())return;
+      if(round>=3){fallback();return;}
+      sourceRetry=setTimeout(resolve,round*400);
+    }
+    function resolve(){
+      if(!valid())return;
+      round++;
       try{
         tizen.systeminfo.getPropertyValue("VIDEOSOURCE",function(info){
-          var source=(info.connected||[]).find(function(v){return v.type==="HDMI"&&"HDMI"+v.number===name;});
-          if(!source){if(prefs.hdmiInside)toast("Check the cable and HDMI port");else fallbackSource(name);return;}
-          if(prefs.hdmiInside){openVideoWindow(source);return;}
-          try{tizen.tvwindow.setSource(source,function(){try{tizen.application.getCurrentApplication().hide();}catch(e){fallbackSource(name);}},function(){fallbackSource(name);});}
-          catch(e){fallbackSource(name);}
-        },function(){fallbackSource(name);});return;
-      }catch(e){}
+          if(!valid())return;
+          var match=function(s){return hdmiNumber(s)===port;};
+          var source=(info.connected||[]).find(match);
+          if(!source&&round===3)source=(state.videoSources||[]).find(match);
+          if(!source){retry();return;}
+          try{win.setSource(source,selected,retry);}catch(e){retry();}
+        },retry);
+      }catch(e){retry();}
     }
-    fallbackSource(name);
+    videoTimeout=setTimeout(fallback,8500);resolve();
   }
   function fallbackSource(name){
     try {
@@ -77,7 +104,7 @@
       if (util.key === "stream"){openCinema();return;}
       if (util.key === "widgets"){fromConsole=false;editWidgetFocus=false;state.zone="widget";paintFocus();return;}
       if (util.key === "audio"){openSim(true,"devices");return;}
-      if (util.key === "devices") {openSim(true,"things");return;}
+      if (util.key === "devices") {if(!CONFIG.smartthings?.token){openSim(true,"devices");editTVToken();}else openSim(true,"things");return;}
       if (util.key === "news") {openPaper();return;}
       if (util.key === "forecast") { forecast(true); return; }
       if (util.key === "all") { showGrid(false); return; }
@@ -261,6 +288,7 @@
     paintFocus();
   });
   function remoteHome(){
+    closeVideoWindow();
     clearTimeout(state.holdTimer);
     state.holdFired=false;state.suppressActivate=false;
     
@@ -280,11 +308,16 @@
     clearTimeout(toast.timer);el.toast.classList.remove("show");
     showHome();tick();syncMotion();
   }
-  document.addEventListener('visibilitychange',function(){if(!document.hidden&&!netflixWaiting())remoteHome();});
+  function returnToLauncher(){
+    if(!document.hidden&&!netflixWaiting())remoteHome();
+  }
+  document.addEventListener("visibilitychange",returnToLauncher);
+  window.addEventListener("appcontrol",function(){if(videoWindowOpen||sourceBusy)returnToLauncher();});
+  window.addEventListener("pageshow",function(e){if(e.persisted)returnToLauncher();});
   function onKeyDown(event) {
-    if(videoWindowOpen){
-      if(event.keyCode===10009||event.keyCode===27||event.key==="Backspace"||event.key==="Escape"){
-        event.preventDefault();closeVideoWindow();
+    if(videoWindowOpen||sourceBusy){
+      if(event.keyCode===10009||event.keyCode===10072||event.key==="Home"||event.keyCode===27||event.key==="Backspace"||event.key==="Escape"){
+        event.preventDefault();closeVideoWindow();paintFocus();
       }
       return;
     }
@@ -393,6 +426,7 @@
   var downHeld=false;
   window.addEventListener("blur",function(){gridOpening=false;downHeld=false;});
   function onKeyUp(event) {
+    if(videoWindowOpen||sourceBusy||tokenDialog)return;
     if(event.keyCode===40){gridOpening=false;downHeld=false;}
     if (event.keyCode !== 13) return;
     clearTimeout(state.holdTimer);
