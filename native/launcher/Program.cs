@@ -21,7 +21,7 @@ sealed partial class NativeHome : NUIApplication
         public bool reduceMotion, use12Hour;
         public int widgetSeconds=30;
         public bool showNews=true;
-        public int newsIndex;
+        public int newsIndex, console;
         public int schema=1, hdmi=1, wallMinutes=15, photo=0;
         public List<string> dock=new List<string>();
         public string backdrop="";
@@ -35,7 +35,7 @@ sealed partial class NativeHome : NUIApplication
     readonly string[] nav={"All apps","Control Center","Smart home","Backgrounds","Settings","Today","Where to Watch"};
     readonly View[] cards=new View[7];
     readonly ImageView[] icons=new ImageView[7];
-    readonly TextLabel[] captions=new TextLabel[7],tabs=new TextLabel[7];
+    readonly TextLabel[] captions=new TextLabel[7],tabs=new TextLabel[9];
     readonly ImageView[] background=new ImageView[2];
     readonly Color glass=new Color(.065f,.10f,.20f,.83f);
     readonly Color muted=new Color(.79f,.84f,.94f,1);
@@ -133,7 +133,7 @@ sealed partial class NativeHome : NUIApplication
     }
     void Rebuild(){
         gridPage=-1;
-        dock.Clear();dock.Add(new Tile{Name="HDMI "+prefs.hdmi});
+        dock.Clear();dock.Add(new Tile{Name=ConsoleLabel()});
         foreach(var id in prefs.dock){var t=apps.Find(a=>a.Id==id);if(t!=null&&!dock.Contains(t))dock.Add(t);}
         foreach(var key in new[]{"Netflix","YouTube","Prime Video","Spotify","Plex","Internet","Clean Home"}){
             var t=apps.Find(a=>a.Name.Equals(key,StringComparison.OrdinalIgnoreCase));
@@ -143,7 +143,7 @@ sealed partial class NativeHome : NUIApplication
         for(int i=0;i<7;i++){
             if(i>=dock.Count){cards[i].Hide();continue;}
             cards[i].Show();var t=dock[i];
-            string icon=i==0?Path.Combine(assets,"hdmi.svg"):IconFor(t);
+            string icon=i==0?Asset(consoleIcons[prefs.console]):IconFor(t);
             bool valid=!string.IsNullOrEmpty(icon)&&File.Exists(icon);
             captions[i].Text=valid&&i!=0?"":t.Name;
             if(valid){icons[i].ResourceUrl=icon;icons[i].Show();}else icons[i].Hide();
@@ -151,8 +151,8 @@ sealed partial class NativeHome : NUIApplication
         index=Math.Min(index,dock.Count-1);Paint(false);
     }
     void Paint(bool animate){
-        for(int i=0;i<tabs.Length;i++){tabs[i].TextColor=i==top?Color.Black:Color.White;tabs[i].BackgroundColor=i==top?Color.White:Color.Transparent;}
-        title.Text=page!=""?"":widgetFocus?"Today":top<0?dock[index].Name:nav[top];
+        PaintNavigation();
+        title.Text=page!=""?"":widgetFocus?"Today":top<0?dock[index].Name:"";
         if(top>=0||widgetFocus){focus.Hide();return;}
         focus.Show();motion?.Stop();motion?.Dispose();motion=null;
         var target=new Position((index==0?0:268+245*(index-1))*scale,11*scale,0);
@@ -241,7 +241,7 @@ sealed partial class NativeHome : NUIApplication
             return;
         }
         if(WidgetKey(key,dx,ok))return;
-        if(ok){if(top>=0)Menu(top);else Launch(dock[index].Id);return;}
+        if(ok){if(top>=0)OpenTab(top);else Launch(dock[index].Id);return;}
         if(key=="Down"&&top<0){Library();return;}
         if(key=="Up")top=0;else if(key=="Down")top=-1;
         else if(top>=0)top=Math.Min(tabs.Length-1,Math.Max(0,top+dx));

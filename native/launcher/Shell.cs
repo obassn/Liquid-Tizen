@@ -37,9 +37,8 @@ sealed partial class NativeHome
         widgetName=Text(root,"",1280,393,21,570);widgetName.TextColor=muted;
         widget=Text(root,"",1280,439,38,575);
         widgetHint=Text(root,"",1280,507,23,580);widgetHint.TextColor=muted;
-        var bar=Surface(root,"glass-tab",641,65,1194,90);
-        for(int i=0;i<nav.Length;i++)tabs[i]=Text(bar,nav[i],15+i*163,12,22,i==6?189:162,66,true);
-        ticker=Text(root,"",655,163,24,1165,42);ticker.TextColor=muted;
+        CreateNavigation();
+        ticker=Text(root,"",839,163,24,982,42);ticker.TextColor=muted;
         title=Text(root,"",100,673,51,1550);
         notice=Text(root,"",96,978,23,1740);
         dockBar=Place(root,new View(),92,776,1736,188);
@@ -178,6 +177,9 @@ sealed partial class NativeHome
             int port=i;
             Add("HDMI "+i+(prefs.hdmi==i?"      •     Pinned":""),()=>{prefs.hdmi=port;Save();Rebuild();Inputs();});
         }
+        Add("Console     "+consoleNames[prefs.console],()=>{
+            prefs.console=(prefs.console+1)%consoleNames.Length;Save();Rebuild();Inputs();Render(4);
+        });
         Add("Open HDMI "+prefs.hdmi,()=>Launch(null));
         Render(prefs.hdmi-1);
     }
