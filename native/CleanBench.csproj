@@ -1,0 +1,24 @@
+<Project Sdk="Tizen.NET.Sdk/1.2.1">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>tizen50</TargetFramework>
+    <TizenNetPackageVersion>6.0.0.14995</TizenNetPackageVersion>
+    <DebugType>none</DebugType>
+    <Version>0.1.1</Version>
+    <DefaultItemExcludes>$(DefaultItemExcludes);launcher/**;web/**</DefaultItemExcludes>
+    <LangVersion>7.3</LangVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <TizenTpkUserIncludeFiles Include="../app/static/wallpapers/default.jpg;../app/static/icons/apps/*.png">
+      <TizenTpkSubDir>res</TizenTpkSubDir>
+    </TizenTpkUserIncludeFiles>
+    <TizenTpkUserIncludeFiles Include="../app/static/icon.png">
+      <TizenTpkSubDir>shared/res</TizenTpkSubDir>
+      <TizenTpkFileName>bench.png</TizenTpkFileName>
+    </TizenTpkUserIncludeFiles>
+    <TizenTpkUserIncludeFiles Include="$(BenchConfig)" Condition="'$(BenchConfig)' != ''">
+      <TizenTpkSubDir>res</TizenTpkSubDir>
+      <TizenTpkFileName>benchmark.txt</TizenTpkFileName>
+    </TizenTpkUserIncludeFiles>
+  </ItemGroup>
+</Project>

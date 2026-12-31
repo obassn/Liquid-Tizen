@@ -190,9 +190,11 @@ var steps = [
       var news = pick.newsIds.length;
       return "<h1>Install on the TV</h1><p>Keep the TV switched on.</p>" +
         '<div class="card" style="margin-top:20px;display:flex;gap:18px;align-items:center"><img src="' + iconURL() + '" width="72" height="72" style="border-radius:18px" alt=""><div><b style="font-weight:500;font-size:19px">' + esc(pick.name) + "</b><p>" + esc(tv ? tv.name || tv.model : "") + "<br>" + esc(pick.city) + ", news sources: " + news + "</p></div></div>" +
+        compatibilityPanel(tv || {},pick,true) +
         '<div id="run"></div><button id="install" class="main" style="margin-top:20px">' + (data.installed ? "Install again" : "Install now") + "</button>" + (data.installed ? '<div class="message good">' + esc(data.installed) + "</div>" : "") + noteBox();
     },
     bind: function () {
+      bindLauncherMode(pick);
       $("#install").onclick = function () { busy(this, "Installing…", async function () {
         await saveNow(); await api("install", {});
         $("#run").innerHTML = '<div class="bar"><i></i></div><p id="text"></p>';
@@ -257,6 +259,7 @@ async function look() {
       seen[t.id] = status;
       if (status.port) t.port = status.port;
       if (status.version) t.version = status.version;
+      if (overview === "compat" && selectedTV === t.id) refreshCompatibility(t);
       if (overview !== "tv" || selectedTV !== t.id) continue;
       const label = $(".presence"), online = status.on ? "Online" : "Offline";
       label.className = "presence " + online;

@@ -292,6 +292,7 @@
     });
   });
 
+  restoreAlbum();
   loadWallpaperCatalog();
   window.addEventListener("resize", fit);
   document.addEventListener("keydown", onKeyDown);

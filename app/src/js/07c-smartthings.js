@@ -95,6 +95,10 @@
     return c.value === value;
   }
   function stError(e){
+    if(e?.code==="pair")return "Open Settings → TV & network → Smart home to pair.";
+    if(e?.code==="storage")return "This TV cannot store secure connections.";
+    if(CONFIG.smartthings?.sealed&&e?.code===401)return "Authorization revoked. Reconnect in Setup.";
+    if(CONFIG.smartthings?.provider==="nest")return "Check Google Nest permissions and connectivity.";
     if(CONFIG.smartthings?.provider==="ha"){
       if(e?.code===401||e?.code===403)return "Home Assistant denied access. Sign in again in Setup → Connections.";
       if(e?.code===404)return "Entity removed. Refresh the device list.";
@@ -110,6 +114,8 @@
     opts=opts||{};
     if(!/^\/v1\//.test(path))throw Error("Invalid SmartThings path");
     if(CONFIG.smartthings?.provider==="ha")return haRequest(path,opts);
+    if(CONFIG.smartthings?.provider==="nest")return nestRequest(path,opts);
+    if(CONFIG.smartthings?.provider==="samsung")return cloudAPI(path,opts);
     var ctrl=new AbortController(),timer=setTimeout(function(){ctrl.abort();},opts.ms||9000);
     try{
       var init={method:opts.method||"GET",cache:"no-store",redirect:"error",credentials:"omit",headers:{Authorization:"Bearer "+(opts.token||CONFIG.smartthings.token)},signal:ctrl.signal};

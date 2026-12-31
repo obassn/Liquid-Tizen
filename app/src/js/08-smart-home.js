@@ -438,7 +438,7 @@
     var shown=stView.moving?sortedDevices():pageDevices(),grouped=sortMode()==="room"&&!stView.edit,hidden=stView.edit?sortedDevices(true):[];
     var on=devices.filter(isOn).length,away=devices.filter(function(d){return d.state==="Offline";}).length;
     var note=stMessage||(stBusy?"Refreshing…":stAt?("Updated "+localClock.format(stAt)):"");
-    var out='<header><div><h1>'+(stView.edit?"Edit devices":CONFIG.smartthings?.provider==="ha"?"Home Assistant":"SmartThings")+'</h1><p>'+(stView.edit?"Move, hide or change a device":devices.length?"Devices · "+devices.length+"　 On · "+on+(away?"　 Offline · "+away:""):"")+'</p></div>'+
+    var out='<header><div><h1>'+(stView.edit?"Edit devices":homeProvider())+'</h1><p>'+(stView.edit?"Move, hide or change a device":devices.length?"Devices · "+devices.length+"　 On · "+on+(away?"　 Offline · "+away:""):"")+'</p></div>'+
       '<nav>'+(stView.edit?"":'<button data-f="refresh">Refresh</button><button data-f="sort">Sort: '+sorts[sortMode()]+'</button>')+'<button data-f="edit" class="'+(stView.edit?"chosen":"")+'">'+(stView.edit?"Done":"Edit list")+'</button>'+(stView.edit?"":'<button data-f="build">Edit home</button><button data-f="app">Samsung app</button>')+'</nav></header>';
     if(stScenes.length&&!stView.edit)out+='<div class="hScenes">'+stScenes.slice(0,5).map(function(s){return '<button data-f="scene:'+safeText(s.id)+'">'+glyph('M8 5l11 7-11 7Z')+'<span>'+safeText(s.name)+'</span></button>';}).join("")+'</div>';
     out+='<div class="hRow">'+shown.map(function(d,i){

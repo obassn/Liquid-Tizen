@@ -90,6 +90,7 @@
     var tv=myTV(),level=displayLevel();
     var out='<div class="qSound">'+slider("brightness",level.local?"Home brightness":"TV brightness",level,level.value+"%")+
       '<button data-f="picture" aria-label="TV picture settings">'+glyph('M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1M17 12a5 5 0 11-10 0 5 5 0 0110 0')+'</button></div>';
+    if(["ha","nest"].includes(CONFIG.smartthings?.provider))return out;
     var label=sleepEnd?"Cancel sleep timer":"Sleep timer",time=sleepEnd?sleepRemaining():"‹　"+sleepMinutes+" min　›";
     out+='<div class="displayTools"><button data-f="sleep"><b>'+label+'</b><small>'+safeText(tv?tv.name:"")+'</small><strong id="sleepRemain">'+time+'</strong></button></div>';
     if(!tv&&pickSleepTV&&!sleepEnd){
@@ -136,6 +137,11 @@
     if(stPending.size){toast("Wait for the current device change to finish.");return;}
     var box=tokenDialog=document.createElement("div");box.id="tokenEditor";
     box.innerHTML='<form><h2>SmartThings</h2><p>Enter a personal access token from account.smartthings.com/tokens. Allow device read and control. New tokens normally last 24 hours.</p><input type="password" maxlength="256" placeholder="Personal access token" autocomplete="off"><p role="status"></p><button>Connect</button><button type="button">Cancel</button></form>';
+    if(isCloud()){
+      box.querySelector("h2").textContent=homeProvider();
+      box.querySelector("p").textContent="Enter the private pairing code shown in Setup. If you lost it, pair again in Connections.";
+      box.querySelector("input").placeholder="Pairing code";
+    }
     document.body.appendChild(box);
     var field=box.querySelector("input"),form=box.querySelector("form"),buttons=box.querySelectorAll("button");
     function close(){box.remove();tokenDialog=null;paintSim();}
@@ -153,6 +159,11 @@
       if(!token||buttons[0].disabled)return;
       buttons[0].disabled=true;
       try{
+        if(isCloud()){
+          await cloudUnlock(token);
+          if(tokenDialog===box){close();await openCloudHome();}
+          return;
+        }
         await stApi("/v1/devices",{token:token});
         if(tokenDialog!==box)return;
         localStorage.setItem("tv-st-token",JSON.stringify({token:token,stamp:CONFIG.stamp||""}));

@@ -48,11 +48,11 @@
     var d=device(stView.detail);
     if(d)return detailView(d)+'<p class="quickHint">← →　Change　　 Back　Favourites</p>';
     var list=favorites(),on=list.filter(isOn).length;
-    return '<div class="quickHead"><h2>'+(CONFIG.smartthings?.provider==="ha"?"Home Assistant":"SmartThings")+'</h2><small>'+safeText(stMessage||(stBusy&&!devices.length?"Connecting…":list.length?(on?"On · "+on:"All off"):""))+'</small></div>'+
+    return '<div class="quickHead"><h2>'+(homeProvider())+'</h2><small>'+safeText(stMessage||(stBusy&&!devices.length?"Connecting…":list.length?(on?"On · "+on:"All off"):""))+'</small></div>'+
       (stScenes.length?'<div class="hScenes">'+stScenes.slice(0,3).map(function(s){return '<button data-f="scene:'+safeText(s.id)+'">'+glyph('M8 5l11 7-11 7Z')+safeText(s.name)+'</button>';}).join("")+'</div>':'')+
       '<div class="hGrid three">'+list.map(function(x){return deviceTile(x);}).join("")+(!devices.length&&stBusy?skeleton("skelDevice",6):"")+'</div>'+
       (devices.length&&!list.length?'<p class="hNone">No favourites yet.</p>':'')+
-      '<div class="quickFoot"><button data-f="all">Open '+(CONFIG.smartthings?.provider==="ha"?"Home Assistant":"SmartThings")+'</button><button data-f="choose">Choose favourites</button></div>'+
+      '<div class="quickFoot"><button data-f="all">Open '+(homeProvider())+'</button><button data-f="choose">Choose favourites</button></div>'+
       '<p class="quickHint">OK　On / off　　 Hold OK　Colour and more</p>';
   }
 

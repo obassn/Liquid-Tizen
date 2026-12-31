@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Clean Web Bench</title>
+<meta name="viewport" content="width=1920">
+<script>const epoch=performance.now();</script>
+<style>
+*{box-sizing:border-box;margin:0}
+body{background:#000;color:white;font:26px sans-serif;overflow:hidden}
+main{width:1920px;height:1080px;position:absolute;transform-origin:top left}
+main>*{position:absolute;left:114px;display:flex;align-items:center;height:48px}
+#wall,.shade{left:0;width:100%;height:100%}
+.shade{background:rgba(5,10,31,.32)}
+#name{left:113px;top:610px;height:78px;font-size:56px}
+#result{top:238px;height:53px;font-size:31px}
+.dock{left:110px;top:722px;width:1700px;height:288px;background:rgba(10,20,41,.74)}
+#focus{left:0;top:757px;width:218px;height:218px;background:white;will-change:transform}
+.tile{top:766px;width:200px;height:200px;font-size:36px;background:#1a2e57;justify-content:center}
+.tile img{width:100%;height:100%}
+</style></head>
+<body><main><img id="wall" alt=""><div class="shade"></div>
+<div style="top:76px">CLEAN HOME　 /　 WEB BENCHMARK</div>
+<div style="top:126px;left:110px;font-size:67px;height:89px">Dock performance</div>
+<div id="result">Press OK for a 48-step test</div>
+<div style="top:302px">Left and right　 Browse　　 •　　 OK　 Run or stop　　 •　　 Back　 Exit</div>
+<div id="name">Netflix</div><div class="dock"></div><div id="focus"></div></main>
+<script src="config.js"></script><script src="bench.js"></script></body></html>

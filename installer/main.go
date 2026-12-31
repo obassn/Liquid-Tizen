@@ -54,6 +54,7 @@ type feed struct {
 
 // choices is everything the user picks. It is kept, so the next start continues where they left.
 type choices struct {
+	LauncherMode string    `json:"launcherMode,omitempty"`
 	Pictures     []picture `json:"pictures,omitempty"`
 	Accepted     bool      `json:"accepted"`
 	IP           string    `json:"ip"`
@@ -73,6 +74,8 @@ type choices struct {
 	SpotifyID    string    `json:"spotifyId"`
 	Bridge       bool      `json:"bridge"`
 	Provider     string    `json:"provider,omitempty"`
+	CloudType    string    `json:"cloudType,omitempty"`
+	CloudRef     string    `json:"cloudRef,omitempty"`
 	HARef        string    `json:"haRef,omitempty"`
 	HAOrigin     string    `json:"haOrigin,omitempty"`
 	SmartToken   string    `json:"smartToken"` // SmartThings Personal Access Token, for direct control with no bridge
@@ -94,20 +97,23 @@ type job struct {
 }
 
 type tvInfo struct {
-	DeviceKey string `json:"-"`
-	IP        string `json:"ip"`
-	Name      string `json:"name"`
-	Model     string `json:"model"`
-	DevMode   bool   `json:"devMode"`
-	DevIP     string `json:"devIP"`
-	Port      int    `json:"port"`
-	DUID      string `json:"-"`
-	Tizen     string `json:"tizen"`
-	Expires   string `json:"expires"` // certificate for this TV
-	HasProof  bool   `json:"ready"`
+	Compatibility *tvCompatibility `json:"compatibility,omitempty"`
+	DeviceKey     string           `json:"-"`
+	IP            string           `json:"ip"`
+	Name          string           `json:"name"`
+	Model         string           `json:"model"`
+	DevMode       bool             `json:"devMode"`
+	DevIP         string           `json:"devIP"`
+	Port          int              `json:"port"`
+	DUID          string           `json:"-"`
+	Tizen         string           `json:"tizen"`
+	Expires       string           `json:"expires"` // certificate for this TV
+	HasProof      bool             `json:"ready"`
 }
 
 type server struct {
+	photoMu       sync.Mutex
+	transfer      *photoTransfer
 	controlMu     sync.Mutex
 	listening     bool
 	stopListening func()
@@ -223,6 +229,7 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 	s.lastUse = time.Now()
 	s.Unlock()
 	var in struct {
+		Cloud   cloudInput     `json:"cloud"`
 		Control controlRequest `json:"control"`
 		IP      string         `json:"ip"`
 		ID      string         `json:"id"`
@@ -233,18 +240,26 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 		Client  string         `json:"client"`
 		Apps    []string       `json:"apps"`
 	}
-	if r.Method == "POST" && r.URL.Path != "/api/package" && r.URL.Path != "/api/background" {
+	if r.Method == "POST" && r.URL.Path != "/api/package" && r.URL.Path != "/api/background" && r.URL.Path != "/api/photo-transfer" {
 		json.NewDecoder(io.LimitReader(r.Body, 8<<20)).Decode(&in)
 	}
 	var out any = map[string]bool{"ok": true}
 	var err error
 	switch strings.TrimPrefix(r.URL.Path, "/api/") {
+	case "photo-transfer":
+		out, err = s.manageTransfer(r)
 	case "background":
 		if r.Method != "POST" {
 			http.Error(w, "POST required", 405)
 			return
 		}
 		out, err = savePhoto(r.Body)
+	case "launcher-mode":
+		if r.Method != "POST" {
+			http.Error(w, "POST required", 405)
+			return
+		}
+		err = s.saveLauncherMode(in.ID, in.Query)
 	case "state":
 		out, err = s.state()
 	case "save":
@@ -266,6 +281,12 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 		s.Unlock()
 	case "samsung":
 		err = s.startSamsung()
+	case "cloud-login":
+		if r.Method != "POST" {
+			http.Error(w, "POST required", 405)
+			return
+		}
+		out, err = connectCloud(in.Cloud)
 	case "home-assistant":
 		if r.Method != "POST" {
 			http.Error(w, "POST required", 405)
@@ -407,6 +428,7 @@ func (s *server) state() (any, error) {
 	defer s.Unlock()
 	publicTVs := append([]installed{}, s.tvs...)
 	for i := range publicTVs {
+		publicTVs[i].Compatibility = detectCompatibility(publicTVs[i].Tizen, nil)
 		publicTVs[i].VetroToken = ""
 		publicTVs[i].DeviceKey = ""
 	}
@@ -773,7 +795,13 @@ func personalise(app map[string][]byte, p choices, k secrets, computer string) (
 	if err := addPictures(app, config, p.Pictures); err != nil {
 		return "", err
 	}
-	if p.Provider == "ha" {
+	if p.Provider == "samsung" || p.Provider == "nest" {
+		connection, e := cloudConfig(p.Provider, p.CloudRef)
+		if e != nil {
+			return "", e
+		}
+		config["smartthings"] = connection
+	} else if p.Provider == "ha" {
 		connection, e := haConfig(p.HARef)
 		if e != nil {
 			return "", e
@@ -838,7 +866,11 @@ func (s *server) installOn(tv tvInfo, p choices, report func(int, string)) (stri
 	if cert == nil {
 		return "", errors.New("There is no valid certificate for this TV. It lasts one year. Make a new one in the Certificate step.")
 	}
-	app, version, err := appFiles(appKind(tv.Tizen), report)
+	build, err := launcherBuild(tv.Tizen, p.LauncherMode)
+	if err != nil {
+		return "", err
+	}
+	app, version, err := appFiles(build, report)
 	if err != nil {
 		return "", err
 	}
@@ -861,7 +893,7 @@ func (s *server) installOn(tv tvInfo, p choices, report func(int, string)) (stri
 	s.Unlock()
 	report(98, "Opening the app")
 	c.shell("0 was_execute "+id, 10*time.Second, nil)
-	return "Version " + version + " is on the TV" + map[bool]string{true: ", in the build for older TVs.", false: "."}[appKind(tv.Tizen) == "app-old"], nil
+	return "Version " + version + " is on the TV" + map[bool]string{true: ", in the build for older TVs.", false: "."}[build == "app-old"], nil
 }
 
 // ---- windows

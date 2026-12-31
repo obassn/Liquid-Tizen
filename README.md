@@ -1,6 +1,6 @@
 # Clean Home for Samsung TVs
 
-**Clean Home 1.7.2** puts your apps, HDMI inputs, news, weather and smart home on one screen. **Clean Home Setup 1.1.1** installs it from Windows, macOS or Linux. Once installation finishes, you can turn the computer off.
+**Clean Home 1.8.0** puts your apps, HDMI inputs, news, weather and smart home on one screen. **Clean Home Setup 1.2.0** installs it from Windows, macOS or Linux. Once installation finishes, you can turn the computer off.
 
 ![Clean Home with a console shortcut, app dock, weather and market widget](docs/screenshots/home.jpg)
 
@@ -31,7 +31,13 @@ Windows builds are unsigned. The macOS apps have ad hoc signatures and are not n
 
 ### Bring your own backgrounds
 
-Open **Overview → Backgrounds** or **Name and look** during installation. Drop images onto the panel or choose files from disk. Setup accepts up to 24 JPEG, PNG or WebP images, up to 40 MB each. It center-crops them to 1920 × 1080 and packages the resulting JPEGs with the launcher. **Apply to TV** signs and reinstalls the app. Remove an image with **×** and apply again to remove it from the TV package.
+Open **Overview → Backgrounds** or **Name and look** during installation. Drop images onto the panel or choose files from disk. Setup accepts up to 24 JPEG, PNG or WebP images, up to 40 MB each. It center-crops them to 1920 × 1080 for the TV. Initial installation can include your photos. For later changes, install 1.8.0 once if **Import backgrounds** is missing.
+
+1. Choose **Apply backgrounds**. Keep Setup open on a trusted private network.
+2. On the TV, open **Settings → Appearance → Import backgrounds**. Enter the displayed address and one-time code within ten minutes.
+3. Wait for confirmation. The TV checks and saves the album locally without reinstalling. Remove images with **×** and apply the revised selection the same way. If the connection drops, retry from Setup.
+
+Setup still installs a signed package for code, branding and connection changes. Changes made directly in TV settings stay local.
 
 One photo becomes the wallpaper. A new set of two or more starts rotating automatically. In the TV wallpaper settings, select **My photos**, adjust **Change every** or turn off **Auto-rotate**. The photos work offline.
 
@@ -42,6 +48,8 @@ One photo becomes the wallpaper. A new set of two or more starts rotating automa
 Open **Connections** during setup or **Overview → Connections** for a saved TV. In **Smart home**, choose one provider or leave the connection off.
 
 **SmartThings · direct** works without a home server and supports timed TV power-off on compatible TVs. Open the [personal access tokens page](https://account.smartthings.com/tokens) and sign in with Samsung. Choose **Generate new token**, name it Clean Home and allow device listing, reading and control. Add location read access for rooms and scene read and execute access for scenes. Choose **Generate Token** and copy the value immediately. Paste it into **Personal access token** in Setup. New [personal access tokens](https://developer.smartthings.com/docs/getting-started/authorization-and-permissions) normally expire after 24 hours. Replace an expired token in Connections and apply the change to your TV.
+
+**SmartThings or Google Nest · renewable access** requires your own [private HTTPS authorization service](oauth-service/README.md) and provider registration. In Connections select the private OAuth option, enter your service address, sign in through your browser, then paste the device key into Setup. Save the separate pairing code privately and enter it on the TV when opening Smart home. The TV sends commands directly to the provider. The service must stay online to renew access. Revoke a lost device at your service and pair again. SmartThings plan restrictions or fees may apply. Google Nest supports thermostat readings and a 15-minute fan timer on compatible devices. [General Google Home APIs](https://developers.home.google.com/apis) have no supported Tizen client.
 
 **Home Assistant · renewable access** works with an existing Home Assistant server. Your computer can shut down after setup, but the server must stay online. Clean Home can switch lights, switches and fans, adjust supported light brightness and run scenes. The TV sleep timer requires the direct SmartThings connection.
 
@@ -106,6 +114,10 @@ Setup keeps certificates, choices, imported images and credentials in the local 
 | Windows | `%AppData%\CleanHomeSetup` |
 | macOS | `~/Library/Application Support/CleanHomeSetup` |
 | Linux | `~/.config/CleanHomeSetup` |
+
+## Native development preview
+
+Setup checks the TV’s reported capabilities and keeps the compatible web launcher selected. The separate [C# NUI prototype and test matrix](docs/feature-parity.md) and [benchmark](docs/native.md) are for developers. The prototype has its own settings and does not replace your Home mapping.
 
 ## Build and test
 

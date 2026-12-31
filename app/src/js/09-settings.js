@@ -25,11 +25,11 @@
     if(group===6)return [["Auto-rotate",rotationLabel()+"   ›"],["Edit widgets",String(chosen.length)]];
     if(group===0)return [["Location",(prefs.city||"Choose")+"   ›"],["Weather source",weatherSources.find(function(w){return w[0]===prefs.weatherModel;})?.[1]||"Automatic"],["Temperature",prefs.f?"Fahrenheit":"Celsius"],["Show on Home",prefs.show?"On":"Off"],["7-day forecast","Open"],["Refresh weather",busy?"Updating…":weatherTime?"Updated "+new Date(weatherTime).toTimeString().slice(0,5):"Refresh"]];
     if(group===1)return [["News bar on Home",prefs.news===3?"Off":"On"],["Scroll speed",prefs.pace===8?"Fast":prefs.pace===20?"Slow":"Normal"],["Refresh news",prefs.news===3?"Off":"Refresh"]];
-    if(group===2)return [["Wallpaper",WALLPAPERS[wallpaperIndex].name],["Theme",themeFor(store.theme).name],["Edit Home",String(state.dock.length)],["Refresh apps","Scan TV"],["Live theme",prefs.live===false?"Off":sceneLabel()],["Visual effects",fullEffects()?"Full":"Smooth"],["Screensaver",prefs.saver?"After "+saverLabel():"Off"],["Screensaver wallpaper",saverDims[prefs.saverDim][0]],["Start screensaver","Preview"]];
+    if(group===2)return [["Wallpaper",WALLPAPERS[wallpaperIndex].name],["Theme",themeFor(store.theme).name],["Edit Home",String(state.dock.length)],["Refresh apps","Scan TV"],["Live theme",prefs.live===false?"Off":sceneLabel()],["Visual effects",fullEffects()?"Full":"Smooth"],["Screensaver",prefs.saver?"After "+saverLabel():"Off"],["Screensaver wallpaper",saverDims[prefs.saverDim][0]],["Start screensaver","Preview"],["Import backgrounds","From Setup"]];
     if(group===4)return [["Console",pinned.name+"   ›"],["HDMI port","HDMI "+pinned.n+"   ›"],["Open console","HDMI "+pinned.n],["Preview inside Clean Home","HDMI "+pinned.n]];
     if(group===3)return CONTROLS.slice(0,5).map(function(x,i){return [x.label,i===pinned.n?pinned.name:i?(hdmiConnected(i)?"Connected":"Switch input"):"Tuner"];});
     if(group===8)return [["Language",(prefs.lang?LANGUAGES[LANG]:"Same as TV")+"   ›"],["Country",countryName(prefs.country)+"   ›"]];
-    return [["Network",state.network==="ETHERNET"?"Ethernet":state.wifiSsid||"Wi-Fi"],["TV settings","Samsung"],["Ambient mode","Open"],["Samsung Home","Open"]];
+    return [["Network",state.network==="ETHERNET"?"Ethernet":state.wifiSsid||"Wi-Fi"],["TV settings","Samsung"],["Ambient mode","Open"],["Samsung Home","Open"],["Smart home",homeProvider()+"   ›"]];
   }
   function renderControls(){
     if(!state.controlsOpen)return;
@@ -71,6 +71,7 @@
     }else if(k===13||k===39){
       notice="";
       if(row<0)row=0;
+      else if(group===5&&row===4){smartSettings();return;}
       else if(group===9){checkHomeUpdate(true);return;}
       else if(group===0){
         if(row===0){closeControls();openPicker("place");return;}
@@ -91,6 +92,7 @@
         else if(row===5){prefs.effects=fullEffects()?"smooth":"full";artFrozen=false;scenery();displayArt(WALLPAPERS[wallpaperIndex]);notice=fullEffects()?"Full adds moving weather. It can slow down older TVs.":"Smooth keeps Home still for the fastest response.";}
         else if(row===6){prefs.saver=saverTimes[(saverTimes.indexOf(prefs.saver)+1)%saverTimes.length];samsungSaver();notice=prefs.saver?"":"Samsung’s own screensaver is used instead.";}
         else if(row===7){prefs.saverDim=(prefs.saverDim+1)%saverDims.length;notice="Press OK on Start screensaver to see it.";}
+        else if(row===9){importDialog();return;}
         else if(row===8){savePrefs();closeControls();startRest();return;}
         else if(row===1){cycleTheme();el.toast.classList.remove("show");}
         else {closeControls();if(row===0)openWallPicker();if(row===2)showGrid(true);if(row===3)refreshApps();}

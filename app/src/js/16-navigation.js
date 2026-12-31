@@ -121,7 +121,7 @@
       if (util.key === "stream"){openCinema();return;}
       if (util.key === "widgets"){fromConsole=false;editWidgetFocus=false;state.zone="widget";paintFocus();return;}
       if (util.key === "audio"){openSim(true,"devices");return;}
-      if (util.key === "devices") {if(!CONFIG.smartthings?.token){openSim(true,"devices");editTVToken();}else openSim(true,"things");return;}
+      if (util.key === "devices") {if(isCloud()&&!cloudSession){openCloudHome();return;}if(!CONFIG.smartthings?.token){openSim(true,"devices");editTVToken();}else openSim(true,"things");return;}
       if (util.key === "news") {openPaper();return;}
       if (util.key === "forecast") { forecast(true); return; }
       if (util.key === "all") { showGrid(false); return; }

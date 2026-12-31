@@ -10,11 +10,26 @@ function connectionFields(wizard) {
     <article class="service stService">
       <label class="serviceField" for="provider">Smart home</label>
       <select id="provider">
-        <option value="st">SmartThings · direct</option>
+        <option value="st">SmartThings · personal token</option>
+        <option value="samsung">SmartThings · private OAuth service</option>
+        <option value="nest">Google Nest · private OAuth service</option>
         <option value="ha">Home Assistant · renewable access</option>
         <option disabled>Google Home · no Tizen API</option>
         <option value="none">Off</option>
       </select>
+      <div id="cloudPanel" hidden>
+        <h2 id="cloudName"></h2>
+        <p id="cloudHelp"></p>
+        <p>Use your own hosted Clean Home authorization service. It must stay online to renew access. Only use a server you trust. No PC or Home Assistant is needed after setup.</p>
+        <label class="serviceField" for="cloudURL">Service HTTPS address</label>
+        <input id="cloudURL" placeholder="https://login.example.org" autocomplete="off">
+        <button id="cloudOpen" type="button">Open sign-in in browser</button>
+        <p>Sign in as the service administrator, approve access and paste the device key shown after consent.</p>
+        <label class="serviceField" for="deviceKey">Device key</label>
+        <input type="password" id="deviceKey" autocomplete="off" spellcheck="false">
+        <button type="button" id="sealKey">Create TV pairing code</button>
+        <p id="cloudStatus" role="status"></p>
+      </div>
       <div id="haPanel" hidden>
         <h2>Home Assistant</h2>
         <p>Use an always-on hub with HTTPS that your TV can reach. For ongoing SmartThings access, add SmartThings in the hub’s Settings → Devices &amp; services first. Hue and other compatible lights also work through the hub.</p>
@@ -38,7 +53,7 @@ function connectionFields(wizard) {
       </details>
       <label class="serviceField" for="${tokenId}">Personal access token</label>
       <input id="${tokenId}" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your SmartThings token" aria-describedby="stLifetime">
-      <p class="serviceNote" id="stLifetime">New tokens last 24 hours. For automatic renewal, select Home Assistant above and connect SmartThings on your hub.</p>
+      <p class="serviceNote" id="stLifetime">New tokens last 24 hours. For automatic renewal, use the private OAuth service or Home Assistant.</p>
       <p id="smartStatus" role="status"></p></div>
     </article>
     <article class="service spotifyService">
@@ -77,11 +92,35 @@ function bindConnections(model,wizard) {
   provider.value=model.provider||"st";
   address.value=model.haOrigin||"";
   function displayProvider(){
+    const nest=provider.value==="nest";
+    $("#cloudPanel").hidden=!nest&&provider.value!=="samsung";
+    $("#cloudName").textContent=nest?"Google Nest":"SmartThings";
+    $("#cloudHelp").textContent=nest?"Requires Google Device Access and a registered OAuth client. Supports thermostat readings and compatible fan timers. Other Google Home devices are unavailable.":"Requires a registered SmartThings API Access App with a public HTTPS callback and the appropriate API plan.";
+    $("#cloudStatus").textContent=model.cloudRef&&model.cloudType===provider.value?"Paired in Setup. If you lost the TV code, create a new one.":"";
+    $("#deviceKey").value="";
     $("#stPanel").hidden=provider.value!=="st";
     $("#haPanel").hidden=provider.value!=="ha";
     result.textContent=model.haRef?"Connected. Apply your changes to install on the TV.":"Approve access in your browser and return here.";
   }
   displayProvider();
+  $("#cloudOpen").onclick=async()=>{
+    try{
+      const url=new URL($("#cloudURL").value.trim());
+      if(url.protocol!=="https:"||url.username||url.password||url.href!==url.origin+"/")throw Error();
+      await api("link",{q:url.origin+"/connect"});
+    }catch(e){$("#cloudStatus").textContent="Enter just the HTTPS address of your private service."}
+  };
+  $("#sealKey").onclick=async()=>{
+    const chosen=provider.value;
+    try{
+      const v=await api("cloud-login",{cloud:{provider:chosen,origin:$("#cloudURL").value.trim(),device:$("#deviceKey").value.trim()}});
+      if(provider.value!==chosen)return;
+      model.cloudRef=v.ref;model.cloudType=chosen;
+      $("#deviceKey").value="";
+      $("#cloudStatus").textContent="Save this private code now. After installation, open Smart home on your TV and enter "+v.pair.match(/.{4}/g).join("-")+".";
+      changed();
+    }catch(e){$("#cloudStatus").textContent=e.message}
+  };
   provider.onchange=()=>{model.provider=provider.value;displayProvider();changed()};
   address.oninput=()=>{model.haRef="";model.haOrigin=address.value.trim();displayProvider();changed()};
   login.onclick=async()=>{

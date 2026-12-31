@@ -134,6 +134,7 @@ func (s *server) connect(address string) (any, error) {
 	}
 	caps := c.capability()
 	info.IP, info.Port, info.Tizen, info.HasProof = ip, port, caps["platform_version"], true
+	info.Compatibility = detectCompatibility(info.Tizen, caps)
 	var major, minor int
 	if fmt.Sscanf(info.Tizen, "%d.%d", &major, &minor); info.Tizen != "" && (major < 5 || (major == 5 && minor < 5)) {
 		return nil, fmt.Errorf("This TV runs Tizen %s. The launcher needs Tizen 5.5 or later.", info.Tizen)
@@ -154,14 +155,15 @@ func (s *server) connect(address string) (any, error) {
 }
 
 type tvState struct {
-	Tizen     string `json:"tizen"`
-	On        bool   `json:"on"`
-	Rooted    bool   `json:"rooted"` // Host PC IP is 127.0.0.1
-	HostIP    string `json:"hostIP"`
-	Dashboard string `json:"dashboard"` // Vetro's page, when it runs
-	Port      int    `json:"port"`      // 0 when this setup is not let in
-	Version   string `json:"version"`   // what the TV itself says, often empty
-	Help      string `json:"help"`
+	Compatibility *tvCompatibility `json:"compatibility,omitempty"`
+	Tizen         string           `json:"tizen"`
+	On            bool             `json:"on"`
+	Rooted        bool             `json:"rooted"` // Host PC IP is 127.0.0.1
+	HostIP        string           `json:"hostIP"`
+	Dashboard     string           `json:"dashboard"` // Vetro's page, when it runs
+	Port          int              `json:"port"`      // 0 when this setup is not let in
+	Version       string           `json:"version"`   // what the TV itself says, often empty
+	Help          string           `json:"help"`
 }
 
 // probe looks at every TV in the list, without changing anything on them.
@@ -200,7 +202,16 @@ func (s *server) probe() map[string]tvState {
 				// Another TV may have this address by now.
 				if duid, err := c.duid(); err == nil && tvID(duid) == t.ID {
 					state.Port = port
-					state.Tizen = c.capability()["platform_version"]
+					caps := c.capability()
+					state.Tizen = caps["platform_version"]
+					if state.Tizen == "" {
+						state.Tizen = t.Tizen
+					}
+					state.Compatibility = detectCompatibility(state.Tizen, caps)
+					state.Compatibility.Signing = "Certificate needed"
+					if cert := loadCertificate(duid); cert != nil {
+						state.Compatibility.Signing = "Valid until " + cert.Expires.Format("2006-01-02")
+					}
 				}
 				c.Close()
 			}
@@ -226,6 +237,9 @@ func (s *server) probe() map[string]tvState {
 	changed := false
 	for i, t := range s.tvs {
 		state := out[t.ID]
+		if state.Tizen != "" && state.Tizen != t.Tizen {
+			s.tvs[i].Tizen, changed = state.Tizen, true
+		}
 		if state.Version != "" && state.Version != t.Version {
 			s.tvs[i].Version, changed = state.Version, true
 		}

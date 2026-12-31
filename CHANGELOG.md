@@ -1,5 +1,9 @@
 # Changes
 
+## 1.2.0
+
+Includes Clean Home 1.8.0. Install the TV update once to enable encrypted local photo transfers. Subsequent album changes use **Apply backgrounds** without reinstalling. Setup now displays compatibility details and offers optional renewable SmartThings and Google Nest accounts via a private HTTPS service. See the [setup guide](https://github.com/obassn/Liquid-Tizen#smart-home-and-spotify) for account requirements. The separate native lab is experimental source only. Setup installs the web launcher.
+
 ## 1.1.1
 
 - Open SmartThings and Spotify in your browser from the setup wizard or Connections. Follow the steps to create a personal access token or copy a Spotify Client ID and approve access.

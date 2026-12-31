@@ -33,7 +33,7 @@
   function releaseStill(img){
     img.onload=img.onerror=null;
     img.classList.remove("on");
-    if(img.src.startsWith("blob:")&&img.src!==daily.file)URL.revokeObjectURL(img.src);
+    if(img.src.startsWith("blob:")&&img.src!==daily.file&&!albumURLs?.has(img.src))URL.revokeObjectURL(img.src);
     img.removeAttribute("src");
   }
   function showStill(src,backup){

@@ -1,5 +1,6 @@
 "use strict";
 const glyphs={
+ compat:"M5 5h14v14H5z M9 9h6v6H9z M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3M19 9h3m-3 6h3",
  photos:"M3 4h18v16H3z M3 16l5-5 5 5 3-3 5 5 M16 8h.1",
  tv:"M3 4h18v13H3z M9 20h6", guide:"M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10",
  remote:"M9 2h6q2 0 2 2v16q0 2-2 2H9q-2 0-2-2V4q0-2 2-2 M12 6h.1 M14 11a2 2 0 1 1-4 0 2 2 0 1 1 4 0 M10 17h4",
@@ -19,7 +20,8 @@ const managePages=[
  ["remote","Remote buttons","Listen for a button and assign an app"],
  ["photos","Backgrounds","Add photos and rotate them on TV"],
  ["edit","Name & icon","Customize the launcher"],
- ["extras","Connections","SmartThings and Spotify"]
+ ["extras","Connections","SmartThings and Spotify"],
+ ["compat","Launcher compatibility","TV details and launcher type"]
 ];
 
 function addOverviewBack(t,key){
@@ -36,7 +38,7 @@ function addOverviewBack(t,key){
 }
 function editorPage(t,key){
  const [,title]=managePages.find(([id])=>id===key);
- const render={photos:editPhotos,edit:editName,extras:editExtras}[key];
+ const render={photos:editPhotos,edit:editName,extras:editExtras,compat:editCompatibility}[key];
  const draft=JSON.parse(JSON.stringify(t.pick));
  overview=key;selectedTV=t.id;note=null;clearTimeout(timer);
  page.innerHTML='<div class="managePage"><h1>'+esc(title)+'</h1><div id="editor"></div></div>';
@@ -48,7 +50,7 @@ function openSection(t,k){
  if(changing){flash("Wait for the current action to finish.");return}
  if(k==="tv")return tvInfo(t);
  if(k==="guide")return guide(t,"home");
- if(["photos","edit","extras"].includes(k))return editorPage(t,k);
+ if(["photos","edit","extras","compat"].includes(k))return editorPage(t,k);
  if(k==="debloat")return debloatPage(t);
  if(k==="apps")return apps();
  return controlPage(t,k);
@@ -56,7 +58,7 @@ function openSection(t,k){
 function sideNav(t){
  if(!t)return;
  const box=byId("tvlist");
- box.insertAdjacentHTML("beforeend",'<nav aria-label="TV controls">'+Object.entries(sections).map(([id,label])=>'<button data-section="'+id+'" '+((overview===id||(id==="tv"&&["photos","edit","extras"].includes(overview)))?'aria-current="page"':'')+'>'+icon(id)+esc(label)+'</button>').join("")+'</nav>');
+ box.insertAdjacentHTML("beforeend",'<nav aria-label="TV controls">'+Object.entries(sections).map(([id,label])=>'<button data-section="'+id+'" '+((overview===id||(id==="tv"&&["photos","edit","extras","compat"].includes(overview)))?'aria-current="page"':'')+'>'+icon(id)+esc(label)+'</button>').join("")+'</nav>');
  box.querySelectorAll("[data-section]").forEach(b=>b.onclick=()=>openSection(t,b.dataset.section));
  byId("apps").hidden=true;byId("tvs").hidden=true;
 }
@@ -343,12 +345,82 @@ function bindBackgrounds(model){
 }
 function editPhotos(t,host,draft){
  host.innerHTML='<div class="editor">'+backgroundForm(false)+
-   '<div class="row end"><button id="cancelPictures" class="plain">Cancel</button><button id="savePictures" class="main">Apply to TV</button></div><div id="photoResult" role="status"></div></div>';
+   '<p>Apply backgrounds sends only your photo selection. Clean Home stays installed and keeps your other settings.</p>'+
+   '<div class="row end"><button id="cancelPictures" class="plain">Cancel</button><button id="savePictures" class="main">Apply backgrounds</button></div><div id="photoResult"></div></div>';
  bindBackgrounds(draft);
- $("#cancelPictures").onclick=()=>$("#overviewBack").click();
- $("#savePictures").onclick=async()=>{
-  if(changing||!await approved("Apply backgrounds","Reinstall Clean Home on "+(t.name||t.ip)+" with "+draft.pictures.length+" personal backgrounds?"))return;
-  await applyConfig(t,$("#photoResult"),draft);
+ const cancel=$("#cancelPictures"),apply=$("#savePictures"),input=$("#photos"),result=$("#photoResult");
+ cancel.onclick=()=>$("#overviewBack").click();
+ let session="",poll=0,stopping=false,failures=0;
+ function request(op){
+  const payload={op,tv:t.id,transferId:session};
+  if(op==="start")payload.pictures=draft.pictures;
+  return api("photo-transfer",payload);
+ }
+ function finish(message,success=false){
+  clearTimeout(poll);
+  changing=stopping=input.disabled=apply.disabled=cancel.disabled=false;
+  session="";
+  apply.textContent=success?"Apply backgrounds":"Retry transfer";
+  result.innerHTML='<div role="status" class="message '+(success?'good':'info')+'">'+esc(message)+'</div>';
+  if(success)t.pick.pictures=draft.pictures.slice();
+  result.scrollIntoView({block:"nearest"});
+ }
+ function update(state){
+  if(state.status==="done"){
+   finish(state.total?"The TV confirmed your backgrounds. You can close Setup.":"The TV confirmed removal of your personal backgrounds.",true);
+   return;
+  }
+  if(!state.code){
+   const why=state.status==="cancelled"?"Transfer cancelled.":state.status==="expired"?"Pairing expired.":"Transfer stopped.";
+   finish(why+" Your selection is still here.");
+   return;
+  }
+  if(!session){
+   session=state.transferId;
+   result.innerHTML='<div class="message info"><b>Pair with '+esc(t.name||t.ip)+'</b>'+
+    '<p>On your TV, open Clean Home → Settings → Appearance → Import backgrounds. Enter this address and one-time code.</p>'+
+    '<p>Address &nbsp; <b style="user-select:text">'+esc(state.address)+'</b></p>'+
+    '<p>Code &nbsp; <b style="font-family:monospace;letter-spacing:1px;user-select:text;overflow-wrap:anywhere">'+esc(state.code.match(/.{1,5}/g).join(" "))+'</b></p>'+
+    '<p>Keep Setup open. Allow private network access if prompted. If Import backgrounds is missing, update the TV app first.</p>'+
+    '<div class="row"><progress id="photoProgress" max="'+Math.max(1,state.total)+'"></progress><span id="photoStatus" role="status"></span></div>'+
+    '<button id="stopTransfer" class="plain">Cancel transfer</button></div>';
+   $("#stopTransfer").onclick=()=>refresh(true);
+   result.scrollIntoView({block:"nearest"});
+  }
+  const left=Math.ceil(state.seconds/60);
+  const label=state.status==="waiting"?"Waiting for your TV":state.sent>=state.total?"Waiting for confirmation":state.sent+" of "+state.total+" sent";
+  $("#photoStatus").textContent=state.problem||label+" · "+(left>1?left+" min left":"Less than a minute left");
+  if(state.total&&state.status!=="waiting")$("#photoProgress").value=state.sent;
+  poll=setTimeout(()=>refresh(false),1000);
+ }
+ async function refresh(stop){
+  if(!session||stopping)return;
+  clearTimeout(poll);
+  const id=session;
+  if(stop){stopping=true;$("#stopTransfer").disabled=true}
+  try{
+   const state=await request(stop?"cancel":"status");
+   if(session!==id||(!stop&&stopping))return;
+   failures=0;
+   update(state);
+  }catch(e){
+   if(session!==id||(!stop&&stopping))return;
+   stopping=false;
+   $("#stopTransfer").disabled=false;
+   $("#photoStatus").textContent="Reconnecting to Setup…";
+   if(++failures>=3)finish("Could not confirm transfer status. The code expires after 10 minutes. Check the TV before retrying.");
+   else poll=setTimeout(()=>refresh(stop),1200);
+  }
+ }
+ apply.onclick=async()=>{
+  const count=draft.pictures.length;
+  const action=count?"Replace personal backgrounds on "+(t.name||t.ip)+" with "+count+(count===1?" photo?":" photos?"):"Remove all personal backgrounds from "+(t.name||t.ip)+"?";
+  if(changing||!await approved("Apply backgrounds",action+" Use a trusted home network. Setup opens a temporary local HTTP connection for this TV. Your photos are encrypted and the pairing code expires after 10 minutes."))return;
+  failures=0;
+  changing=input.disabled=apply.disabled=cancel.disabled=true;
+  result.textContent="Checking photos and preparing transfer…";
+  result.scrollIntoView({block:"nearest"});
+  try{update(await request("start"))}catch(e){finish(e.message)}
  };
 }
-document.addEventListener("click",e=>{if(changing&&document.querySelector(".photoDrop")&&!e.target.closest("dialog")){e.preventDefault();e.stopImmediatePropagation()}},true);
+document.addEventListener("click",e=>{if(changing&&document.querySelector(".photoDrop")&&!e.target.closest("dialog,#stopTransfer")){e.preventDefault();e.stopImmediatePropagation()}},true);

@@ -74,7 +74,7 @@
 
   var utils=[
     {key:"all",label:"All apps"},{key:"stream",label:"Where to watch"},{key:"forecast",label:"Weather"},{key:"news",label:"News"},
-    {key:"widgets",label:"Widgets"},{key:"audio",label:"Control Center"},{key:"devices",label:CONFIG.smartthings?.provider==="ha"?"Home Assistant":"SmartThings"},{key:"edit",label:"Edit Home"},{key:"controls",label:"Settings"}
+    {key:"widgets",label:"Widgets"},{key:"audio",label:"Control Center"},{key:"devices",label:homeProvider()},{key:"edit",label:"Edit Home"},{key:"controls",label:"Settings"}
   ];
   var CONTROLS = [
     { key: "tv", label: "TV", sub: "Tuner", icon: "icons/tv.svg" },
@@ -111,7 +111,7 @@
   if(!Array.isArray(prefs.wallSources))prefs.wallSources=raw(["Favorites"]);
   if(!wpIntervals.includes(prefs.wallMinutes))prefs.wallMinutes=15;
   var photoSet=uploadedPhotos.map(function(p){return p.id;}).join(",");
-  if(photoSet!==(prefs.photoSet||"")){
+  if(!prefs.albumTransfer&&photoSet!==(prefs.photoSet||"")){
     prefs.photoSet=photoSet;
     prefs.favoriteIds=prefs.favoriteIds.filter(function(id){return !id.startsWith("user-")||uploadedPhotos.some(p=>p.id===id);});
     if(photoSet){

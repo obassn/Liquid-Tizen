@@ -8,7 +8,7 @@ on:
       macos_runner:
         description: macOS build host for both Apple silicon and Intel packages
         type: choice
-        default: macos-15
+        default: macos-26-intel
         options:
           - macos-15
           - macos-26
@@ -16,6 +16,27 @@ on:
 permissions:
   contents: write
 jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 24}
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+          cache: false
+      - run: node tools/cloud-test.cjs
+      - run: cd oauth-service && go test ./...
+      - run: dotnet run --project tools/native-cloud-tests
+      - run: dotnet build tools/import-host -c Release
+      - run: dotnet build native/CleanBench.csproj -c Release
+      - run: dotnet build native/launcher/CleanNative.csproj -c Release
   build:
     strategy:
       fail-fast: false
@@ -23,7 +44,7 @@ jobs:
         os:
           - ubuntu-24.04
           - ubuntu-24.04-arm
-          - ${{ inputs.macos_runner || 'macos-15' }}
+          - ${{ inputs.macos_runner || 'macos-26-intel' }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -49,7 +70,7 @@ jobs:
           name: tv-apps
           path: release/app-*.zip
   publish:
-    needs: build
+    needs: [build, verify]
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     permissions:
@@ -60,6 +81,7 @@ jobs:
         with:
           path: release
           merge-multiple: true
+      - run: git archive --format=zip --output=release/CleanHome-Lab-source.zip HEAD native oauth-service docs app/static tools/import-host tools/native-cloud-tests
       - run: cd release && sha256sum app-*.zip Clean* > SHA256SUMS.txt
       - name: Publish
         env: {GH_TOKEN: "${{ github.token }}"}
