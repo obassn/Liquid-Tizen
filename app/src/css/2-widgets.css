@@ -259,17 +259,7 @@
 #stage #tray .dock{border-radius:55px}
 #stage #tray .dock .tile{border-radius:24%}
 #stage #tray .dock .tile.focus{box-shadow:0 0 0 3px #10192a,0 0 0 8px var(--accent),0 6px 16px #0004}
-#stage #controls-list{
- background:linear-gradient(135deg,var(--bloom) -50%,var(--panel) 62%);
- border:1px solid #ffffff55;box-shadow:inset 0 1px 2px #fff5,0 20px 55px #0006;
-}
-#stage #controls-list aside{background:#0002}
-#stage #controls-list .current{background:#ffffff1a;color:var(--accent)}
-#stage #controls-list .chosen{background:var(--accent);color:var(--ink)}
-#stage #controls-list .option.chosen span+span{color:var(--ink)}
-#stage #controls-list .option span+span,#stage #controls-list small,#stage .eyebrow{color:var(--accent)}
-#stage #controls-list .option.themeRow span+span:before{content:"";display:inline-block;width:19px;height:19px;margin-right:14px;border:2px solid #ffffff90;background:var(--bloom);border-radius:50%;vertical-align:-2px}
-#stage #controls-list .option.themeRow span+span:after{content:"  ›";margin-left:14px}
+#stage .eyebrow{color:var(--accent)}
 #stage .grid .tile.focus{box-shadow:0 0 0 5px var(--accent)}
 
 #stage #tray .dock:after,#stage #utils:after{background:linear-gradient(154deg,#fff 1%,#ffffff25 24%,transparent 37%,#ffffff10 76%,#fff 98%)}
@@ -459,4 +449,3 @@
 #widgetPage .pickerList{gap:16px;grid-template-columns:repeat(4,1fr)}#widgetPage .pickerList button,#widgetPage .pickerList button:last-child{min-height:0;height:104px;padding:20px 28px;background:#ffffff0b;grid-column:auto}
 #widgetPage .pickerList button.active{background:var(--accent);color:var(--ink)}
 #paper .sectionChoices span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-#controls-list aside .cat{height:60px;margin-bottom:6px;font-size:27px}

@@ -25,7 +25,23 @@ import (
 	"time"
 )
 
-const transferLifetime = 10 * time.Minute
+const transferLifetime = 2 * time.Minute
+const inboxPort = 48627
+
+// Each signed TV package gets an independent secret. The enrolled computer
+// address and key are never sent through the desktop UI or via SDB arguments.
+type photoInbox struct {
+	Address string `json:"address"`
+	Key     string `json:"key"`
+}
+
+func newPhotoInbox(own string) *photoInbox {
+	ip := net.ParseIP(own).To4()
+	if ip == nil || !ip.IsPrivate() {
+		return nil
+	}
+	return &photoInbox{Address: fmt.Sprintf("%s:%d", ip, inboxPort), Key: randomText(32)}
+}
 
 type transferImage struct {
 	ID     string `json:"id"`
@@ -52,6 +68,7 @@ type transferState struct {
 type photoTransfer struct {
 	owner          *server
 	tvID, ip, code string
+	inboxKey       string
 	manifest       []byte
 	byID           map[string]string
 	server         *http.Server
@@ -71,6 +88,7 @@ func (s *server) manageTransfer(r *http.Request) (transferState, error) {
 		TV         string    `json:"tv"`
 		TransferID string    `json:"transferId"`
 		Pictures   []picture `json:"pictures"`
+		Known      []string  `json:"known"`
 	}
 	var empty transferState
 	body, err := io.ReadAll(io.LimitReader(r.Body, (2<<20)+1))
@@ -80,43 +98,34 @@ func (s *server) manageTransfer(r *http.Request) (transferState, error) {
 	s.photoMu.Lock()
 	defer s.photoMu.Unlock()
 	t := s.transfer
-	if q.Op == "start" {
-		if t != nil && t.snapshot().Code != "" {
-			return empty, errors.New("A background transfer is already open. Finish or cancel it first.")
-		}
-		s.Lock()
-		var ip string
-		for _, tv := range s.tvs {
-			if tv.ID == q.TV {
-				ip = tv.IP
-				break
+	if q.Op == "start" || q.Op == "manual" || q.Op == "native" {
+		if q.Known != nil {
+			s.Lock()
+			changed := false
+			for _, tv := range s.tvs {
+				if tv.ID != q.TV {
+					continue
+				}
+				if len(q.Known) != len(tv.Pick.Pictures) {
+					changed = true
+					break
+				}
+				for i, p := range tv.Pick.Pictures {
+					if p.ID != q.Known[i] {
+						changed = true
+						break
+					}
+				}
+			}
+			s.Unlock()
+			if changed {
+				return empty, errors.New("The TV album changed. Reopen Backgrounds to include the latest photos.")
 			}
 		}
-		s.Unlock()
-		addr := net.ParseIP(ip).To4()
-		if addr == nil || !addr.IsPrivate() {
-			return empty, errors.New("Select a saved TV on a private home network.")
-		}
-		t, err = newPhotoTransfer(s, q.TV, ip, q.Pictures)
+		t, err = s.startPhotoTransfer(q.TV, q.Pictures, q.Op)
 		if err != nil {
 			return empty, err
 		}
-		// UDP connect selects the interface without sending a packet.
-		route, e := net.DialUDP("udp4", nil, &net.UDPAddr{IP: addr, Port: 80})
-		if e != nil {
-			return empty, errors.New("Connect this computer to the TV’s home network.")
-		}
-		local := route.LocalAddr().(*net.UDPAddr).IP
-		route.Close()
-		if !local.IsPrivate() || local.Equal(addr) {
-			return empty, errors.New("Check the TV address and connect to the same private network.")
-		}
-		ln, e := net.ListenTCP("tcp4", &net.TCPAddr{IP: local})
-		if e != nil {
-			return empty, errors.New("Unable to start a local transfer. Check the network and retry.")
-		}
-		t.listen(ln)
-		s.transfer = t
 	} else {
 		if t == nil || q.TV != t.tvID || q.TransferID != t.snapshot().TransferID {
 			return empty, errors.New("This transfer has ended. Try again.")
@@ -129,7 +138,100 @@ func (s *server) manageTransfer(r *http.Request) (transferState, error) {
 			return empty, errors.New("Invalid transfer action.")
 		}
 	}
-	return t.snapshot(), nil
+	public := t.snapshot()
+	if q.Op != "manual" {
+		public.Address, public.Code = "", ""
+	}
+	return public, nil
+}
+
+// Caller holds photoMu. Phone uploads originate from an active TV and do not wake it.
+func (s *server) startPhotoTransfer(id string, pictures []picture, mode string) (*photoTransfer, error) {
+	if t := s.transfer; t != nil && t.snapshot().Code != "" {
+		return nil, errors.New("A background transfer is already open. Finish or cancel it first.")
+	}
+	s.Lock()
+	var saved installed
+	for _, tv := range s.tvs {
+		if tv.ID == id {
+			saved = tv
+			break
+		}
+	}
+	s.Unlock()
+	if mode != "manual" && (saved.PhotoInbox == nil || !photoKey.MatchString(saved.PhotoInbox.Key)) {
+		return nil, errors.New("Install the latest Clean Home from this computer once to enable direct background transfers.")
+	}
+	ip := saved.IP
+	addr := net.ParseIP(ip).To4()
+	if addr == nil || !addr.IsPrivate() {
+		return nil, errors.New("Select a saved TV on a private home network.")
+	}
+	t, err := newPhotoTransfer(s, id, ip, pictures)
+	if err != nil {
+		return nil, err
+	}
+	// UDP connect selects the interface without sending a packet.
+	route, e := net.DialUDP("udp4", nil, &net.UDPAddr{IP: addr, Port: 80})
+	if e != nil {
+		return nil, errors.New("Connect this computer to the TV’s home network.")
+	}
+	local := route.LocalAddr().(*net.UDPAddr).IP
+	route.Close()
+	if !local.IsPrivate() || (mode == "start" && local.Equal(addr)) {
+		return nil, errors.New("Check the TV address and connect to the same private network.")
+	}
+	endpoint := &net.TCPAddr{IP: local, Port: inboxPort}
+	if mode == "manual" {
+		endpoint.Port = 0
+	} else if endpoint.String() != saved.PhotoInbox.Address {
+		return nil, errors.New("This computer’s network address changed. Restore its original network settings or reinstall Clean Home once to refresh the connection.")
+	}
+	if mode == "native" {
+		endpoint.Port = 48629
+	}
+	ln, e := net.ListenTCP("tcp4", endpoint)
+	if e != nil {
+		return nil, errors.New("Unable to start a local transfer. Check the network and retry.")
+	}
+	if mode != "manual" {
+		t.inboxKey = saved.PhotoInbox.Key
+	}
+	t.listen(ln)
+	s.transfer = t
+	if mode == "start" {
+		go t.wake(saved)
+	}
+	return t, nil
+}
+
+// Opening the launcher is a best effort. A TV already displaying Clean Home
+// can collect the transfer even if the developer connection is unavailable.
+func (t *photoTransfer) wake(tv installed) {
+	address := tv.IP
+	if tv.Port != 0 {
+		address = net.JoinHostPort(tv.IP, fmt.Sprint(tv.Port))
+	}
+	c, _, err := t.owner.dial(address)
+	if err == nil {
+		defer c.Close()
+		var duid string
+		duid, err = c.duid()
+		if err == nil && tvID(duid) != tv.ID {
+			t.stop("changed")
+			return
+		}
+		if err == nil && t.snapshot().Status == "waiting" {
+			_, err = c.shell("0 was_execute "+appID, 10*time.Second, nil)
+		}
+	}
+	if err != nil {
+		t.mu.Lock()
+		if t.state.Status == "waiting" {
+			t.state.Problem = "Open Clean Home on the TV to finish."
+		}
+		t.mu.Unlock()
+	}
 }
 
 func readTransferImage(id string) ([]byte, error) {
@@ -181,9 +283,13 @@ func newPhotoTransfer(s *server, id, ip string, pics []picture) (*photoTransfer,
 
 func (t *photoTransfer) listen(ln net.Listener) {
 	t.state.Address = ln.Addr().String()
-	t.expires = time.Now().Add(transferLifetime)
+	lifetime := transferLifetime
+	if t.inboxKey == "" {
+		lifetime = 10 * time.Minute
+	}
+	t.expires = time.Now().Add(lifetime)
 	t.server = &http.Server{Handler: t, ReadTimeout: 8 * time.Second, WriteTimeout: 45 * time.Second, IdleTimeout: 15 * time.Second, MaxHeaderBytes: 8192}
-	t.timer = time.AfterFunc(transferLifetime, func() { t.stop("expired") })
+	t.timer = time.AfterFunc(lifetime, func() { t.stop("expired") })
 	go func() {
 		if err := t.server.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			t.stop("failed")
@@ -226,16 +332,16 @@ func (t *photoTransfer) finishLocked(reason string) {
 	}
 }
 
-func (t *photoTransfer) mac(b []byte) string {
-	mac := hmac.New(sha256.New, []byte(t.code))
+func transferMAC(secret string, b []byte) string {
+	mac := hmac.New(sha256.New, []byte(secret))
 	mac.Write(b)
 	return hex.EncodeToString(mac.Sum(nil))
 }
 
 // Encrypted responses use nonce || ciphertext || tag. Binding the route as
 // associated data prevents exchanging two valid responses within one session.
-func (t *photoTransfer) send(w http.ResponseWriter, path string, data []byte) bool {
-	key := sha256.Sum256([]byte("pictures:" + t.code))
+func sendEncrypted(w http.ResponseWriter, secret, path string, data []byte) bool {
+	key := sha256.Sum256([]byte("pictures:" + secret))
 	block, err := aes.NewCipher(key[:])
 	if err != nil {
 		http.Error(w, "Encryption failed", 500)
@@ -289,18 +395,34 @@ func (t *photoTransfer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Unsupported method", 405)
 		return
 	}
-	if !hmac.Equal([]byte(r.Header.Get("Authorization")), []byte("CleanHome "+t.mac([]byte(signed)))) {
+	// This challenge is part of both request authentication and response
+	// associated data. A recorded reply cannot enroll a later session.
+	discover := strings.HasPrefix(p, "/v1/ready/")
+	secret := t.code
+	if discover {
+		nonce := strings.TrimPrefix(p, "/v1/ready/")
+		if _, err := hex.DecodeString(nonce); err != nil || len(nonce) != 32 || t.inboxKey == "" {
+			http.NotFound(w, r)
+			return
+		}
+		secret = t.inboxKey
+	}
+	if !hmac.Equal([]byte(r.Header.Get("Authorization")), []byte("CleanHome "+transferMAC(secret, []byte(signed)))) {
 		http.Error(w, "Forbidden", 403)
 		return
 	}
 	switch {
+	case discover:
+		data, _ := json.Marshal(map[string]string{"transferId": state.TransferID, "code": t.code})
+		sendEncrypted(w, secret, p, data)
 	case p == "/v1/manifest":
 		t.mu.Lock()
 		if t.state.Status == "waiting" {
 			t.state.Status = "receiving"
+			t.state.Problem = ""
 		}
 		t.mu.Unlock()
-		t.send(w, p, t.manifest)
+		sendEncrypted(w, t.code, p, t.manifest)
 	case strings.HasPrefix(p, "/v1/images/"):
 		key := strings.TrimPrefix(p, "/v1/images/")
 		id, ok := t.byID[key]
@@ -313,7 +435,7 @@ func (t *photoTransfer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "Photo unavailable", 409)
 			return
 		}
-		if t.send(w, p, raw) {
+		if sendEncrypted(w, t.code, p, raw) {
 			t.mu.Lock()
 			t.sent[key] = true
 			t.state.Sent = len(t.sent)

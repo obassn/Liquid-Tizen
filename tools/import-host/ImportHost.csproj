@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
  <PropertyGroup><TargetFramework>net8.0</TargetFramework><OutputType>Exe</OutputType><LangVersion>7.3</LangVersion></PropertyGroup>
  <ItemGroup><PackageReference Include="BouncyCastle.Cryptography" Version="2.6.2"/><PackageReference Include="Newtonsoft.Json" Version="13.0.4"/>
- <Compile Include="../../native/launcher/PhotoImport.cs"/></ItemGroup>
+ <Compile Include="../../native/launcher/PhotoImport.cs"/><Compile Include="../../native/launcher/PhoneServer.cs"/></ItemGroup>
 </Project>

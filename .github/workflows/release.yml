@@ -85,7 +85,7 @@ jobs:
         with:
           path: release
           merge-multiple: true
-      - run: git archive --format=zip --output=release/CleanHome-Lab-source.zip HEAD native oauth-service docs app/static tools/import-host tools/native-cloud-tests tools/today-tests
+      - run: git archive --format=zip --output=release/CleanHome-Lab-source.zip HEAD native phone oauth-service docs app/static app/news-sources.json app/wallpapers.json tools/import-host tools/native-cloud-tests tools/today-tests tools/phone-test.cjs
       - run: cd release && sha256sum app-*.zip Clean* > SHA256SUMS.txt
       - name: Publish
         env: {GH_TOKEN: "${{ github.token }}"}

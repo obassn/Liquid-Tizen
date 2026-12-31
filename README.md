@@ -1,6 +1,6 @@
 # Clean Home for Samsung TVs
 
-**Clean Home 1.8.0** puts your apps, HDMI inputs, news, weather and smart home on one screen. **Clean Home Setup 1.2.0** installs it from Windows, macOS or Linux. Once installation finishes, you can turn the computer off.
+**Clean Home 1.9.0** puts your apps, HDMI inputs, news, weather and smart home on one screen. **Clean Home Setup 1.3.0** installs it from Windows, macOS or Linux. Once installation finishes, you can turn the computer off.
 
 ![Clean Home with a console shortcut, app dock, weather and market widget](docs/screenshots/home.jpg)
 
@@ -31,17 +31,19 @@ Windows builds are unsigned. The macOS apps have ad hoc signatures and are not n
 
 ### Bring your own backgrounds
 
-Open **Overview → Backgrounds** or **Name and look** during installation. Drop images onto the panel or choose files from disk. Setup accepts up to 24 JPEG, PNG or WebP images, up to 40 MB each. It center-crops them to 1920 × 1080 for the TV. Initial installation can include your photos. For later changes, install 1.8.0 once if **Import backgrounds** is missing.
+Install Clean Home 1.9.0 once using Setup 1.3.0 on the computer you want to use for uploads. This saves a separate connection for each TV. Keep the computer and TV on the same trusted private network.
 
-1. Choose **Apply backgrounds**. Keep Setup open on a trusted private network.
-2. On the TV, open **Settings → Appearance → Import backgrounds**. Enter the displayed address and one-time code within ten minutes.
-3. Wait for confirmation. The TV checks and saves the album locally without reinstalling. Remove images with **×** and apply the revised selection the same way. If the connection drops, retry from Setup.
+**From your computer** open **Overview → Backgrounds**, drop your pictures or select files, then choose **Upload to TV**. Setup opens Clean Home if developer access is available. If it stays on another screen, open Clean Home yourself. There is no address or code to type during an automatic transfer.
 
-Setup still installs a signed package for code, branding and connection changes. Changes made directly in TV settings stay local.
+**From your phone** leave Setup open, go to **Settings → Appearance → Upload from phone** on the TV and scan the QR code. Choose pictures in the phone browser, remove any unwanted previews, then upload. The session expires after five minutes. Phone uploads add pictures to the saved album. You can close Setup after the TV confirms.
 
-One photo becomes the wallpaper. A new set of two or more starts rotating automatically. In the TV wallpaper settings, select **My photos**, adjust **Change every** or turn off **Auto-rotate**. The photos work offline.
+![Glass Settings with Upload from phone selected](docs/screenshots/settings.jpg)
 
-![Choosing personal backgrounds and applying them to a TV](docs/screenshots/backgrounds.png)
+[Preview the phone dashboard](docs/screenshots/phone.png) or [see the desktop uploader](docs/screenshots/backgrounds.png). The dashboard runs locally. The phone-to-computer connection uses HTTP, so use trusted Wi-Fi. Setup stores a local copy and sends the album to the TV over an authenticated encrypted connection. Native Lab can serve the phone dashboard directly from the TV instead.
+
+Albums hold up to 24 pictures. Setup supports JPEG, PNG and WebP up to 40 MB each. Photos are cropped to 1920 × 1080. Use **Settings → Appearance → Wallpaper rotation** to choose sources and timing. Playback works with the computer off.
+
+If the computer’s LAN address changes, use **Troubleshooting → Start manual transfer** or refresh the installation once from that computer. Allow private network connections for Setup. Automatic delivery uses TCP 48627 and the phone dashboard uses 48628.
 
 ### Connect your smart home and Spotify
 

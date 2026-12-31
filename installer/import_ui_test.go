@@ -11,6 +11,7 @@ import (
 	"image/draw"
 	"image/jpeg"
 	"net"
+	"net/http"
 	"os"
 	"os/exec"
 	"testing"
@@ -48,6 +49,20 @@ func TestLauncherPhotoImport(t *testing.T) {
 	for _, build := range builds {
 		t.Run(build, func(t *testing.T) {
 			s := &server{tvs: []installed{{ID: "fixture", IP: ip}}}
+			inbox := newPhotoInbox(ip)
+			if build != "host" {
+				s.tvs[0].PhotoInbox = inbox
+				// Loop back to this same machine. Reject requests from any other IP.
+				endpoint := net.JoinHostPort(ip, "48628")
+				d := &photoDashboard{owner: s, address: endpoint, subnet: &net.IPNet{IP: net.ParseIP(ip).To4(), Mask: net.CIDRMask(32, 32)}}
+				listener, err := net.Listen("tcp4", endpoint)
+				if err != nil {
+					t.Fatal(err)
+				}
+				host := &http.Server{Handler: d}
+				go host.Serve(listener)
+				t.Cleanup(func() { host.Close() })
+			}
 			var sessions []*photoTransfer
 			var states []transferState
 			for _, album := range [][]picture{pics[:2], pics[1:], pics[2:], {}} {
@@ -55,7 +70,12 @@ func TestLauncherPhotoImport(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				ln, err := net.Listen("tcp4", net.JoinHostPort(ip, "0"))
+				address := net.JoinHostPort(ip, "0")
+				if len(sessions) == 0 {
+					address = inbox.Address
+					tr.inboxKey = inbox.Key
+				}
+				ln, err := net.Listen("tcp4", address)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -74,7 +94,8 @@ func TestLauncherPhotoImport(t *testing.T) {
 			if build == "host" {
 				cmd = exec.CommandContext(ctx, "dotnet", host)
 			}
-			cmd.Env = append(os.Environ(), "CLEANHOME_TEST_TRANSFERS="+string(conf))
+			pairing, _ := json.Marshal(inbox)
+			cmd.Env = append(os.Environ(), "CLEANHOME_TEST_TRANSFERS="+string(conf), "CLEANHOME_TEST_INBOX="+string(pairing))
 			cmd.Stdout = os.Stdout
 			cmd.Stderr = os.Stderr
 			if err := cmd.Run(); err != nil {

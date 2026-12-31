@@ -17,6 +17,7 @@ import (
 
 // installed is one TV with the app on it. Pick holds the choices that were made for this TV.
 type installed struct {
+	PhotoInbox    *photoInbox      `json:"photoInbox,omitempty"`
 	Compatibility *tvCompatibility `json:"compatibility,omitempty"`
 	DeviceKey     string           `json:"deviceKey,omitempty"`
 	Tizen         string           `json:"tizen"`
@@ -36,7 +37,7 @@ func tvID(duid string) string { sum := sha256.Sum256([]byte(duid)); return hex.E
 
 // remember adds or replaces a TV. The caller holds the lock.
 func (s *server) remember(tv tvInfo, version string, p choices) {
-	entry := installed{DeviceKey: tv.DeviceKey, Tizen: tv.Tizen, ID: tvID(tv.DUID), Name: tv.Name, Model: tv.Model, IP: tv.IP, Port: tv.Port, Version: version, Date: time.Now().Format("2006-01-02"), Pick: p}
+	entry := installed{PhotoInbox: tv.PhotoInbox, DeviceKey: tv.DeviceKey, Tizen: tv.Tizen, ID: tvID(tv.DUID), Name: tv.Name, Model: tv.Model, IP: tv.IP, Port: tv.Port, Version: version, Date: time.Now().Format("2006-01-02"), Pick: p}
 	entry.Pick.IP = tv.IP
 	for i, old := range s.tvs {
 		if old.ID == entry.ID {

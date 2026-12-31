@@ -45,7 +45,7 @@ sealed partial class NativeHome
         try{
             var paths=await PhotoImport.ImportAsync(folder,address,code,
                 message=>jobs.Enqueue(()=>{if(version==v)notice.Text=message;}),source.Token);
-            jobs.Enqueue(()=>{photos=paths;prefs.photo=0;ShowPhoto();Save();if(version==v)Home();});
+            jobs.Enqueue(()=>{photos=paths;prefs.backdrop="";prefs.photo=0;ShowPhoto();Save();if(version==v)Home();});
         }catch{jobs.Enqueue(()=>{if(version==v){Menu(3);notice.Text="Could not import. Check the code, network and free space.";}});}
         finally{jobs.Enqueue(()=>{if(cancel==source)cancel=null;source.Dispose();});}
     }

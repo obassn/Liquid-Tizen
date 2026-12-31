@@ -49,13 +49,22 @@ static class TodayData
         return (rows["results"] as JArray ?? new JArray()).Select(r=>
             string.Join(", ",new[]{(string)r["name"],(string)r["admin1"],(string)r["country_code"]}.Where(v=>!string.IsNullOrEmpty(v)).Distinct()).Replace("|","")+"|"+(string)r["latitude"]+"|"+(string)r["longitude"]).ToArray();
     }
-    public static async Task<List<string>> Weather(string city,CancellationToken ct)
+    internal sealed class Week : List<string>
+    {
+        public readonly List<List<string>> Hours=new List<List<string>>();
+    }
+    internal sealed class Series : List<string>
+    {
+        // Oldest to newest for the chart, while labels are shown most recent first.
+        public readonly List<double> Values=new List<double>();
+    }
+    public static async Task<Week> Weather(string city,CancellationToken ct)
     {
         var place=city.Split('|');
         if(place.Length!=3)place=(await Cities(city,ct).ConfigureAwait(false)).First().Split('|');
         string lat=double.Parse(place[1],Inv).ToString(Inv),lon=double.Parse(place[2],Inv).ToString(Inv);
         string url="https://api.open-meteo.com/v1/forecast?latitude="+lat+"&longitude="+lon+
-            "&current=temperature_2m,weather_code,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=7";
+            "&current=temperature_2m,weather_code,is_day&hourly=temperature_2m,weather_code,is_day,precipitation_probability&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=7";
         return Forecast(await Fetch(url,ct).ConfigureAwait(false));
     }
     static string WeatherText(int code,bool day=true)
@@ -63,17 +72,34 @@ static class TodayData
         return code==0?(day?"Sunny":"Clear"):code==1?"Mainly clear":code==2?"Partly cloudy":code==3?"Overcast":
             code<=48?"Fog":code<=57?"Drizzle":code<=67?"Rain":code<=77?"Snow":code<=82?"Showers":code<=86?"Snow showers":"Thunderstorms";
     }
-    public static List<string> Forecast(string raw)
+    public static Week Forecast(string raw)
     {
         var weather=Parse(raw);
         var now=weather["current"];var days=weather["daily"];
-        var result=new List<string>{"Now    "+((double)now["temperature_2m"]).ToString("0")+" °C    "+WeatherText((int)now["weather_code"],(int)now["is_day"]!=0)};
+        var result=new Week{"Now    "+((double)now["temperature_2m"]).ToString("0")+" °C    "+WeatherText((int)now["weather_code"],(int)now["is_day"]!=0)};
         for(int i=0;i<Math.Min(7,days["time"].Count());i++){
             var date=DateTime.ParseExact((string)days["time"][i],"yyyy-MM-dd",Inv);
+            result.Hours.Add(new List<string>());
             int? rain=(int?)days["precipitation_probability_max"]?[i];
             result.Add(date.ToString("ddd d",Inv)+"     "+WeatherText((int)days["weather_code"][i])+"     "+
                 ((double)days["temperature_2m_min"][i]).ToString("0")+"° – "+((double)days["temperature_2m_max"][i]).ToString("0")+"°"+
                 (rain.HasValue?"     "+rain+"% precip.":""));
+        }
+        var hourly=weather["hourly"];
+        if(hourly?["time"] is JArray times){
+            var dates=days["time"].Values<string>().ToList();
+            for(int j=0;j<times.Count;j++){
+                string time=(string)times[j];
+                if(string.IsNullOrEmpty(time)||time.Length<16)continue;
+                int index=dates.IndexOf(time.Substring(0,10));
+                if(index<0||index>=result.Hours.Count)continue;
+                double? temp=(double?)hourly["temperature_2m"]?[j];
+                int? code=(int?)hourly["weather_code"]?[j];
+                if(!temp.HasValue||!code.HasValue)continue;
+                int? rain=(int?)hourly["precipitation_probability"]?[j];
+                result.Hours[index].Add(time.Substring(11,5)+"      "+temp.Value.ToString("0")+" °C      "+
+                    WeatherText(code.Value,(int?)hourly["is_day"]?[j]!=0)+(rain.HasValue?"       "+rain+"% precip.":""));
+            }
         }
         return result;
     }
@@ -106,18 +132,18 @@ static class TodayData
         if(!url.StartsWith("https://",StringComparison.Ordinal))throw new FormatException();
         return Headlines(await Fetch(url,ct).ConfigureAwait(false),DateTimeOffset.UtcNow);
     }
-    public static async Task<List<string>> Market(string ticker,CancellationToken ct)
+    public static async Task<Series> Market(string ticker,CancellationToken ct)
     {
         if(!Regex.IsMatch(ticker,@"^[A-Z0-9^][A-Z0-9.^=-]{0,21}$"))throw new FormatException();
         return Prices(await Fetch("https://query1.finance.yahoo.com/v8/finance/chart/"+Uri.EscapeDataString(ticker)+"?interval=1d&range=1mo",ct).ConfigureAwait(false));
     }
-    public static List<string> Prices(string raw)
+    public static Series Prices(string raw)
     {
         var chart=Parse(raw)["chart"]["result"][0];
         var closes=(JArray)chart["indicators"]["quote"][0]["close"];
         var timestamps=(JArray)chart["timestamp"];
         double offset=(double?)chart["meta"]["gmtoffset"]??0;
-        var result=new List<string>();
+        var result=new Series();
         double? prior=null;
         for(int i=0;i<Math.Min(closes.Count,timestamps.Count);i++){
             double? close=(double?)closes[i];
@@ -125,7 +151,7 @@ static class TodayData
             var date=DateTimeOffset.FromUnixTimeSeconds((long)timestamps[i]).AddSeconds(offset);
             var pct=prior.HasValue&&prior>0?"      "+(close.Value/prior.Value-1).ToString("+0.00%;-0.00%;0.00%"):"";
             result.Add(date.ToString("ddd d MMM",Inv)+"      "+close.Value.ToString("N2")+" "+(string)chart["meta"]["currency"]+pct);
-            prior=close;
+            result.Values.Add(close.Value);prior=close;
         }
         result.Reverse();
         return result;

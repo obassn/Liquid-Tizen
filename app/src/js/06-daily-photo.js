@@ -56,8 +56,8 @@
     }
     if(weatherOpen||thingsOpen)return;
     if(state.controlsOpen){
-      if(node.classList.contains("cat")){group=Array.from(node.parentNode.querySelectorAll(".cat")).indexOf(node);row=0;renderControls();}
-      if(node.classList.contains("option")){row=Array.from(node.parentNode.querySelectorAll(".option")).indexOf(node);settingsKey(13);}
+      if(node.classList.contains("cat")){chooseSettingsCategory(+node.dataset.category);}
+      if(node.classList.contains("option")){row=+node.dataset.row;settingsKey(13);}
       return;
     }
     if(state.wallOpen){

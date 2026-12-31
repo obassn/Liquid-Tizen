@@ -33,7 +33,7 @@
     if(importing||prefs.albumTransfer!==album.transferId){
       if(photos.length){
         if(!prefs.wallSources.includes("My photos"))prefs.wallSources.push("My photos");
-        if(photos.length>1&&!prefs.albumTransfer)prefs.rotateWalls=true;
+        if(photos.length>1&&(!prefs.albumTransfer||oldURLs.size<2))prefs.rotateWalls=true;
         previous=photos[0].id;
       }else prefs.wallSources=prefs.wallSources.filter(x=>x!=="My photos");
       prefs.albumTransfer=album.transferId;
@@ -64,7 +64,7 @@
       return blob;
     }finally{URL.revokeObjectURL(url);}
   }
-  async function receiveAlbum(address,code,signal,status){
+  async function receiveAlbum(address,code,signal,status,expectedID){
     await albumReady;
     if(!albumDB||!window.crypto?.subtle)throw Error("Secure storage or encryption unavailable on this TV.");
     var parts=address.trim().match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3}):([1-9]\d{0,4})$/);
@@ -94,6 +94,7 @@
     }
     status("Checking the album…");
     var manifest=JSON.parse(new TextDecoder().decode(await request("/v1/manifest")));
+    if(expectedID&&manifest.transferId!==expectedID)throw Error("Setup changed the transfer.");
     if(manifest.schema!==1||!Array.isArray(manifest.pictures)||manifest.pictures.length>24||!/^[a-zA-Z0-9_-]{12,128}$/.test(manifest.transferId||""))throw Error("Invalid album manifest.");
     var old=await albumTxn(),seen=new Set(),pictures=[];
     for(var p of manifest.pictures){

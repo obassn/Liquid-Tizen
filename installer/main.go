@@ -97,6 +97,7 @@ type job struct {
 }
 
 type tvInfo struct {
+	PhotoInbox    *photoInbox      `json:"-"`
 	Compatibility *tvCompatibility `json:"compatibility,omitempty"`
 	DeviceKey     string           `json:"-"`
 	IP            string           `json:"ip"`
@@ -112,11 +113,13 @@ type tvInfo struct {
 }
 
 type server struct {
-	photoMu       sync.Mutex
-	transfer      *photoTransfer
-	controlMu     sync.Mutex
-	listening     bool
-	stopListening func()
+	phoneMu        sync.Mutex
+	phoneListeners map[string]*photoDashboard
+	photoMu        sync.Mutex
+	transfer       *photoTransfer
+	controlMu      sync.Mutex
+	listening      bool
+	stopListening  func()
 	sync.Mutex
 	pick          choices
 	keep          secrets
@@ -166,6 +169,7 @@ func main() {
 	readJSON("choices.json", &s.pick)
 	readJSON("secrets.json", &s.keep)
 	readJSON("tvs.json", &s.tvs)
+	s.refreshPhoneListeners()
 	if os.Getenv("CLEANHOME_PORT") == "" {
 		if err := desktop(s); err != nil {
 			fmt.Fprintln(os.Stderr, err)
@@ -388,6 +392,7 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 		err = s.update(in.ID)
 	case "forget":
 		s.forget(in.ID)
+		s.refreshPhoneListeners()
 	case "probe":
 		out = s.probe()
 	case "link":
@@ -431,6 +436,7 @@ func (s *server) state() (any, error) {
 		publicTVs[i].Compatibility = detectCompatibility(publicTVs[i].Tizen, nil)
 		publicTVs[i].VetroToken = ""
 		publicTVs[i].DeviceKey = ""
+		publicTVs[i].PhotoInbox = nil
 	}
 	return map[string]any{"pick": s.pick, "sources": sources, "options": options, "icons": icons, "computer": localAddresses(),
 		"spotify": s.keep.SpotifyRefresh != "", "spotifyClient": s.keep.SpotifyClient, "spotifyRedirect": spotifyRedirect, "version": Version, "appVersion": AppVersion, "repo": Repo, "tvs": publicTVs}, nil
@@ -779,7 +785,7 @@ var (
 )
 
 // personalise writes the user's choices into the app and returns its Tizen ID.
-func personalise(app map[string][]byte, p choices, k secrets, computer string) (string, error) {
+func personalise(app map[string][]byte, p choices, k secrets, inbox *photoInbox) (string, error) {
 	config := map[string]any{"name": p.Name, "country": p.Country, "f": p.Fahrenheit, "weatherModel": p.WeatherModel,
 		"newsIds": p.NewsIDs, "newsCustom": p.NewsCustom, "city": p.City, "region": p.Region}
 	if p.Lat != nil && p.Lon != nil {
@@ -819,6 +825,11 @@ func personalise(app map[string][]byte, p choices, k secrets, computer string) (
 	if err == nil {
 		sum := sha256.Sum256(data)
 		config["stamp"] = hex.EncodeToString(sum[:6])
+		// Pairing rotates on every installation. It is not a user preference
+		// and must never cause the launcher to reset local settings.
+		if inbox != nil {
+			config["photoInbox"] = inbox
+		}
 		data, err = json.Marshal(config)
 	}
 	if err != nil {
@@ -881,7 +892,8 @@ func (s *server) installOn(tv tvInfo, p choices, report func(int, string)) (stri
 	}
 	defer c.Close()
 	own, _, _ := net.SplitHostPort(c.conn.LocalAddr().String())
-	id, err := personalise(app, p, k, own)
+	tv.PhotoInbox = newPhotoInbox(own)
+	id, err := personalise(app, p, k, tv.PhotoInbox)
 	if err != nil {
 		return "", err
 	}
@@ -891,6 +903,7 @@ func (s *server) installOn(tv tvInfo, p choices, report func(int, string)) (stri
 	s.Lock()
 	s.remember(tv, version, p)
 	s.Unlock()
+	s.refreshPhoneListeners()
 	report(98, "Opening the app")
 	c.shell("0 was_execute "+id, 10*time.Second, nil)
 	return "Version " + version + " is on the TV" + map[bool]string{true: ", in the build for older TVs.", false: "."}[build == "app-old"], nil

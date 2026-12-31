@@ -25,7 +25,7 @@ func TestLocalBackgrounds(t *testing.T) {
 	}
 	photo := picture{ID: res["id"], Name: "Mountains"}
 	app := map[string][]byte{"config.xml": []byte(`<tizen:application id="ClnHome001.Launcher" package="ClnHome001"/>`)}
-	_, e = personalise(app, choices{Name: "Clean Home", Icon: "home", Pictures: []picture{photo, photo}, Bridge: true}, secrets{BridgeKey: "oldkey"}, "192.0.2.1")
+	_, e = personalise(app, choices{Name: "Clean Home", Icon: "home", Pictures: []picture{photo, photo}, Bridge: true}, secrets{BridgeKey: "oldkey"}, nil)
 	if e != nil {
 		t.Fatal(e)
 	}

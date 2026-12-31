@@ -17,7 +17,7 @@ using Org.BouncyCastle.Crypto.Modes;
 using Org.BouncyCastle.Crypto.Parameters;
 
 // Same v1 protocol as Setup and the web launcher. No network is needed to load an album.
-internal static class PhotoImport
+internal static partial class PhotoImport
 {
     const int MaxBytes = 3 * 1024 * 1024;
     static readonly SemaphoreSlim Gate = new SemaphoreSlim(1, 1);
@@ -122,7 +122,7 @@ internal static class PhotoImport
 
     // Setup encodes every file as a 1920x1080 JPEG. Bound the decoded surface
     // before handing any picture to the TV renderer.
-    static bool IsPhoto(byte[] b)
+    internal static bool IsPhoto(byte[] b)
     {
         if (b.Length < 12 || b[0] != 255 || b[1] != 216 || b[b.Length-2] != 255 || b[b.Length-1] != 217) return false;
         int offset = 2;
@@ -137,8 +137,25 @@ internal static class PhotoImport
         return false;
     }
 
+    public static async Task<string[]> CheckInbox(string directory,string address,string key,CancellationToken cancel)
+    {
+        if(!Regex.IsMatch(key??"","^[0-9a-f]{64}$"))throw new ArgumentException();
+        var endpoint=Endpoint(address);
+        var nonce=new byte[16];
+        using(var rng=RandomNumberGenerator.Create())rng.GetBytes(nonce);
+        using(var client=new HttpClient(new HttpClientHandler{AllowAutoRedirect=false,UseProxy=false,UseCookies=false})){
+            client.BaseAddress=endpoint;
+            client.Timeout=TimeSpan.FromSeconds(3);
+            var data=await Request(client,"/v1/ready/"+Hex(nonce),key,4096,cancel).ConfigureAwait(false);
+            var info=JObject.Parse(Encoding.UTF8.GetString(data));
+            string id=(string)info["transferId"];
+            if(string.IsNullOrEmpty(id))throw new InvalidDataException();
+            return await ImportAsync(directory,address,(string)info["code"],null,cancel,id).ConfigureAwait(false);
+        }
+    }
+
     public static async Task<string[]> ImportAsync(string directory, string address, string code,
-        Action<string> progress, CancellationToken cancel)
+        Action<string> progress, CancellationToken cancel,string expectedId=null)
     {
         var endpoint = Endpoint(address ?? "");
         code = Regex.Replace((code ?? "").ToUpperInvariant(), @"[\s-]", "");
@@ -155,6 +172,7 @@ internal static class PhotoImport
                 var manifest = JObject.Parse(Encoding.UTF8.GetString(data));
                 var id = (string)manifest["transferId"];
                 var photos = manifest["pictures"] as JArray;
+                if (expectedId!=null&&expectedId!=id)throw new InvalidDataException();
                 if ((int?)manifest["schema"] != 1 || !Regex.IsMatch(id ?? "", @"\A[a-zA-Z0-9_-]{12,128}\z") ||
                     photos == null || photos.Count > 24) throw new InvalidDataException("Invalid album manifest.");
                 string root = Root(directory);

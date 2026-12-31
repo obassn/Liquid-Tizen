@@ -360,15 +360,6 @@ html, body {
 .dock .tile .name { display: none; }
 
 /* ---- controls popover ---- */
-.controls {
-  position: absolute; right: 96px; top: 150px;
-  width: 380px; padding: 18px;
-  border-radius: 24px;
-  background: rgba(16,21,29,0.9);
-  border: 1px solid rgba(255,255,255,0.14);
-  box-shadow: 0 30px 70px rgba(0,0,0,0.5);
-  z-index: 5;
-}
 .controls[hidden] { display: none; }
 
 .util-gear { width: 26px; height: 26px; display: block; }
@@ -479,24 +470,6 @@ html, body {
 .story b:before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:#79c7ff;margin:0 12px 3px 0}
 .story.urgent b{color:#ffb7a9}
 .story.urgent b:before{background:#ff7268}
-#controls{top:0;left:0;right:0;bottom:0;width:auto;border:0;border-radius:0;padding:0;z-index:8;background:#05091494}
-#controls-list{position:absolute;left:224px;right:224px;top:118px;bottom:118px;border-radius:46px;overflow:hidden;display:flex;background:linear-gradient(115deg,#20324bf7,#101a2ffa 55%,#11192afc);box-shadow:0 35px 100px #0008,inset 0 0 0 2px #ffffff24}
-#controls-list aside{width:462px;flex:none;padding:56px 38px;background:#10203a6b;border-right:1px solid #ffffff20}
-#controls-list h1{font-size:58px;font-weight:500;letter-spacing:-2px;margin:0 22px 40px}
-#controls-list .cat,#controls-list .option{display:flex;align-items:center;font-size:30px;border-radius:20px;height:88px;margin-bottom:12px;padding:0 26px;color:#dce7f8}
-#controls-list img{width:36px;height:36px;margin-right:22px}
-#controls-list .current{background:#80baff29;color:#cae7ff}
-#controls-list section{flex:1;padding:62px 65px}
-#controls-list small{font-size:20px;color:#a3ceff;letter-spacing:5px}
-#controls-list h2{font-size:50px;font-weight:500;margin:10px 0 32px;letter-spacing:-1px}
-#controls-list .option{justify-content:space-between;background:#ffffff0b;height:82px;border:1px solid #ffffff10}
-#controls-list .option span+span{font-size:25px;color:#acd8ff;max-width:490px;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
-#controls-list .chosen{background:#e2f1ff;color:#0c1e39}
-#controls-list .chosen span+span{color:#284870}
-#controls-list .chosen img{filter:brightness(.15)}
-#controls-list footer,#controls-list p{font-size:24px;color:#b8c7de}
-#controls-list .note{margin-top:30px}
-#controls-list footer{position:absolute;bottom:0;left:0;right:0;padding:26px 56px;text-align:right;border-top:1px solid #ffffff22;background:#0b1528b8}
 .digits{display:flex;margin:38px 0}
 .digits b{font-size:60px;background:#ffffff12;padding:25px 35px;margin-right:15px;border-radius:20px}
 #sky{position:absolute;inset:0;pointer-events:none;z-index:2;transition:background-color 3s}
@@ -669,14 +642,10 @@ body{cursor:default}
 .consolePreview .gameTile{display:flex;align-items:center;justify-content:center;flex-direction:column;width:150px;height:150px;border-radius:32px;color:white}
 #controls-list .gameTile img{width:54%;height:45%;margin:0 0 8px}
 #tray .port.gameTile img[src$="playstation.png"],#controls-list .gameTile img[src$="playstation.png"]{width:66%;height:66%;margin:0;object-fit:contain}
-#controls-list aside .cat{height:80px}
 #particles.sleeping i{animation-play-state:paused}
 .newsTrack{position:relative;display:flex;width:max-content;will-change:transform}
 .newsTrack .story{position:relative;flex:none;will-change:auto}
 
-#controls-list aside{padding-top:42px}
-#controls-list aside h1{margin-bottom:26px}
-#controls-list aside .cat{height:74px;margin-bottom:10px}
 
 #stage #wallpicker{height:590px;padding:104px 84px 40px;background:linear-gradient(transparent,rgba(4,10,23,.78) 27%,#050b17 96%)}
 #wallpicker .wp-head{align-items:center;margin-bottom:20px}
@@ -693,11 +662,6 @@ body{cursor:default}
 #wallpicker .wp-hint{margin-top:22px;text-align:center;font-size:22px;color:#bbc8da;word-spacing:5px}
 #wallPage{display:inline-block;width:126px;text-align:center;font-size:24px;font-variant-numeric:tabular-nums}
 
-#controls-list aside .cat{height:67px;margin-bottom:8px;font-size:28px}
-#controls-list .wallOptions{display:grid;grid-template-rows:repeat(6,72px);grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-flow:column;gap:10px 14px}
-#controls-list .wallOptions .option{height:72px;margin:0;font-size:26px;padding:0 20px}
-#controls-list .wallOptions .option span+span{font-size:24px}
-#controls-list .wallOptions+.note{margin-top:16px;font-size:22px}
 #wallpicker .wp-head>div:first-child{flex:1}
 #wallpicker #previewName{max-width:1080px}
 #wallpicker #wallHeart{margin-right:26px;background:#10203ac9;min-width:196px;border:1px solid #ffffff65}

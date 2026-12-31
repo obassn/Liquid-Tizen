@@ -14,6 +14,7 @@ REPO=${REPO:-$(git config --get remote.origin.url 2>/dev/null | sed -n 's#.*gith
 
 rm -rf installer/bundle release
 mkdir -p installer/bundle/bridge release
+cp phone/index.html installer/ui/phone.html
 cp -r app/dist/new installer/bundle/app-new
 cp -r app/dist/old installer/bundle/app-old
 rm -f installer/bundle/app-*/config.js

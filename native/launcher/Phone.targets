@@ -1,0 +1,5 @@
+<Project><ItemGroup>
+<PackageReference Include="QRCoder" Version="1.6.0" />
+<TizenTpkUserIncludeFiles Include="../../phone/index.html"><TizenTpkSubDir>res</TizenTpkSubDir></TizenTpkUserIncludeFiles>
+<TizenTpkUserIncludeFiles Include="$(PrivateInbox)" Condition="'$(PrivateInbox)' != ''"><TizenTpkSubDir>res</TizenTpkSubDir><TizenTpkFileName>inbox.json</TizenTpkFileName></TizenTpkUserIncludeFiles>
+</ItemGroup></Project>

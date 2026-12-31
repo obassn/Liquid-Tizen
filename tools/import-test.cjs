@@ -3,24 +3,30 @@
 // Requires built app/dist, playwright-core and installed Chrome.
 const {chromium}=require("playwright-core"),path=require("node:path"),fs=require("node:fs"),assert=require("node:assert/strict");
 const build=process.argv[2],sessions=JSON.parse(process.env.CLEANHOME_TEST_TRANSFERS);
-const root=path.resolve(__dirname,"../app/dist",build);
+const root=path.resolve(process.env.CLEANHOME_TEST_DIST||path.join(__dirname,"../app/dist"),build);
+const inbox=JSON.parse(process.env.CLEANHOME_TEST_INBOX);
 (async()=>{
  const browser=await chromium.launch({channel:"chrome",headless:true});
  try{
   const ctx=await browser.newContext({viewport:{width:1920,height:1080},deviceScaleFactor:.5});
   await ctx.grantPermissions(["local-network-access"],{origin:"http://localhost:18983"});
   const errors=[],requests=[];
-  let fault="",held,offline=false;
+  let fault="",held,offline=false,phoneSession="";
+  const dashboard=inbox.address.replace(/48627$/,"48628");
   await ctx.route("**/*",async r=>{
    const url=new URL(r.request().url()),u=url.pathname.slice(1);
    if(url.host==="localhost:18983"){
     if(u.startsWith("$WEBAPIS"))return r.fulfill({contentType:"text/javascript",body:""});
-    if(u==="config.js")return r.fulfill({contentType:"text/javascript",body:'window.TV_CONFIG={name:"Clean Home",stamp:"qa",language:"en",city:"London",country:"GB"};'});
+    if(u==="config.js")return r.fulfill({contentType:"text/javascript",body:'window.TV_CONFIG='+JSON.stringify({name:"Clean Home",stamp:"qa",language:"en",city:"London",country:"GB",photoInbox:inbox})+';'});
     const file=path.resolve(root,u);
     if(file.startsWith(root+path.sep)&&fs.existsSync(file))return r.fulfill({path:file});
    }
+   if(url.host===dashboard){
+    if(u.startsWith("open/"))phoneSession=u.slice(5);
+    return r.continue();
+   }
    if(sessions.some(s=>s.address===url.host)){
-    requests.push(u);
+    if(!u.startsWith("v1/ready/"))requests.push(u);
     if(offline)return r.abort();
     if(fault==="ack"&&u==="v1/ack")return r.abort();
     if(u.startsWith("v1/images/")){
@@ -53,7 +59,7 @@ const root=path.resolve(__dirname,"../app/dist",build);
   }
   async function open(){
    await p.locator(".navLabel").nth(8).evaluate(e=>e.parentNode.click());
-   for(const k of ["ArrowDown","ArrowDown","Enter",...Array(9).fill("ArrowDown"),"Enter"])await p.keyboard.press(k);
+   for(const k of ["ArrowDown","ArrowDown","Enter",...Array(7).fill("ArrowDown"),"Enter"])await p.keyboard.press(k);
    await p.waitForSelector("#tokenEditor input");
   }
   async function send(i){
@@ -94,20 +100,36 @@ const root=path.resolve(__dirname,"../app/dist",build);
    await p.waitForFunction(()=>document.querySelectorAll(".wallpaper-still.on").length===1&&document.querySelector('.wallpaper-still.on[src^="blob:"]')?.naturalWidth===1920);
    assert.equal(await photo(),id);
   }
-  await boot();await open();await send(0);await result(true);
+  await boot();
+  await p.waitForFunction(()=>localStorage.getItem("tv-wallpaper")?.startsWith("user-"),null,{timeout:15000});
+  assert.equal(await p.locator("#tokenEditor").count(),0);
+  assert(requests.includes("v1/manifest"));
   assert.deepEqual(await album(),["Red","Green"]);
-  await p.keyboard.press("Escape");await p.keyboard.press("Escape");
   await expectPhoto(0);
   const first=await wp();
   await p.waitForFunction(id=>localStorage.getItem("tv-wallpaper")!==id,first);
   await p.waitForTimeout(1000);await expectPhoto(1);
-  console.log(build,"initial import and rotation passed");
+  console.log(build,"automatic signed import and rotation passed");
   const count=requests.length;
   offline=true;
   await boot();await expectPhoto(1);assert.deepEqual(await album(),["Red","Green"]);
   assert.equal(requests.length,count);
   console.log(build,"offline restart passed");
   offline=false;
+  await p.locator(".navLabel").nth(8).evaluate(e=>e.parentNode.click());
+  for(const key of ["ArrowDown","ArrowDown","Enter","ArrowDown","Enter"])await p.keyboard.press(key);
+  await p.waitForSelector("#tokenEditor canvas");
+  assert.match(phoneSession,/^[A-Za-z0-9_-]{22}$/);
+  const mobile=await ctx.newPage();
+  mobile.setDefaultTimeout(18000);
+  await mobile.goto("http://"+dashboard+"/#"+phoneSession);
+  await mobile.setInputFiles("#files",path.join(root,"wallpapers","default.jpg"));
+  await mobile.click("#send");
+  await mobile.getByText("Saved on your TV.",{exact:false}).waitFor();
+  await mobile.close();
+  assert.deepEqual(await album(),["Red","Green","Phone photo 3"]);
+  console.log(build,"authenticated phone append passed");
+  await p.keyboard.press("Escape");await p.keyboard.press("Escape");await p.keyboard.press("Escape");
   await open();
   for(fault of ["drop","corrupt","hold"]){
    await send(1);
@@ -117,7 +139,7 @@ const root=path.resolve(__dirname,"../app/dist",build);
     await p.locator("#tokenEditor button").last().click();
     await held.abort().catch(()=>{});
    }else await result(false);
-   assert.deepEqual(await album(),["Red","Green"]);
+   assert.deepEqual(await album(),["Red","Green","Phone photo 3"]);
   }
   console.log(build,"failed, corrupt and cancelled imports preserved the active album");
   await p.keyboard.press("Enter");await p.waitForSelector("#tokenEditor input");fault="ack";await send(2);

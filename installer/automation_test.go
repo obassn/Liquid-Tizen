@@ -99,7 +99,7 @@ func TestHAConnection(t *testing.T) {
 	}
 	app := map[string][]byte{"config.xml": []byte(`<tizen:application id="ClnHome001.Launcher" package="ClnHome001"/>`)}
 	pick := choices{Name: "Clean Home", Icon: "home", Provider: "ha", HARef: ref, HAOrigin: server.URL, SmartToken: "other-provider-private"}
-	if _, err := personalise(app, pick, secrets{}, ""); err != nil {
+	if _, err := personalise(app, pick, secrets{}, nil); err != nil {
 		t.Fatal(err)
 	}
 	js := string(app["config.js"])
@@ -107,7 +107,7 @@ func TestHAConnection(t *testing.T) {
 		t.Fatal("incorrect provider credentials included in TV package")
 	}
 	pick.HAOrigin = "https://other.invalid"
-	if _, err := personalise(app, pick, secrets{}, ""); err == nil {
+	if _, err := personalise(app, pick, secrets{}, nil); err == nil {
 		t.Fatal("credentials reused for a different origin")
 	}
 	if err := keyring.Delete(haVault, ref); err != nil {

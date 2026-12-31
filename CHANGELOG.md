@@ -1,5 +1,11 @@
 # Changes
 
+## 1.3.0
+
+Includes Clean Home 1.9.0. Update the TV once to enable **Upload to TV** without typing codes or network addresses. For phone uploads leave Setup open and scan the QR code under **Settings → Appearance → Upload from phone**. Use trusted Wi-Fi. Settings now groups Home, devices and general preferences, with separate screens for wallpaper rotation and the screensaver.
+
+Native Lab 0.2.0 remains experimental. Its source includes a paged app grid, rotating widgets, weather, a news ticker, stock charts, streaming search, a shared 132-photo library and direct phone uploads. Setup keeps the web launcher as the default.
+
 ## 1.2.0
 
 Includes Clean Home 1.8.0. Install the TV update once to enable encrypted local photo transfers. Subsequent album changes use **Apply backgrounds** without reinstalling. Setup now displays compatibility details and offers optional renewable SmartThings and Google Nest accounts via a private HTTPS service. See the [setup guide](https://github.com/obassn/Liquid-Tizen#smart-home-and-spotify) for account requirements. The separate native lab is experimental source only. Setup installs the web launcher.

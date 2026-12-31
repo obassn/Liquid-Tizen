@@ -4,14 +4,14 @@
     <TargetFramework>tizen50</TargetFramework>
     <TizenNetPackageVersion>6.0.0.14995</TizenNetPackageVersion>
     <DebugType>none</DebugType>
-    <Version>0.1.1</Version>
+    <Version>0.2.0</Version>
     <DefaultItemExcludes>$(DefaultItemExcludes);launcher/**;web/**</DefaultItemExcludes>
     <LangVersion>7.3</LangVersion>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="BouncyCastle.Cryptography" Version="2.6.2" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
-    <TizenTpkUserIncludeFiles Include="../../app/news-sources.json;../../app/static/wallpapers/default.jpg;../../app/static/icons/apps/*.png">
+    <TizenTpkUserIncludeFiles Include="art/*.svg;../../app/static/icons/hdmi.svg;../../app/news-sources.json;../../app/wallpapers.json;../../app/static/wallpapers/default.jpg;../../app/static/icons/apps/*.png">
       <TizenTpkSubDir>res</TizenTpkSubDir>
     </TizenTpkUserIncludeFiles>
     <TizenTpkUserIncludeFiles Include="../../app/static/icon.png">
@@ -19,4 +19,5 @@
       <TizenTpkFileName>bench.png</TizenTpkFileName>
     </TizenTpkUserIncludeFiles>
   </ItemGroup>
+  <Import Project="Phone.targets" />
 </Project>

@@ -206,7 +206,3 @@
 .resting :is(#lenses,.shelf,.np-card,.guide,.greeting,.glow){opacity:0!important}
 #stage.resting #lenses{transition:opacity .2s!important}
 #stage.waking #lenses{transition:opacity .25s .45s!important}
-#stage #controls-list section:has(>.option:nth-child(10)){padding-top:40px}
-#stage #controls-list section:has(>.option:nth-child(10)) h2{margin-bottom:18px}
-#stage #controls-list section:has(>.option:nth-child(10))>.option{height:56px;margin-bottom:6px;font-size:27px;border-radius:17px}
-#stage #controls-list section:has(>.option:nth-child(10))>.note{margin-top:16px;font-size:22px}

@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer"><meta name="theme-color" content="#091522">
+<title>Clean Home · Backgrounds</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 2% 5%,#1d535e,transparent 58%),radial-gradient(ellipse at 92% 70%,#322653,transparent 60%),#091522;color:#f6faff;font:16px/1.5 system-ui,sans-serif}
+main{max-width:580px;padding:max(32px,env(safe-area-inset-top)) 23px 42px;margin:auto}
+header{display:flex;align-items:center;gap:12px;font-weight:600;letter-spacing:-.3px}
+svg{background:#ffffff20;border:1px solid #ffffff40;border-radius:13px;padding:8px;width:40px;height:40px}
+h1{font-size:clamp(32px,9vw,45px);letter-spacing:-1.6px;line-height:1.04;margin:52px 0 14px}
+p{margin:0 0 26px;color:#c2d4e5}#grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+figure{margin:0;position:relative}img{width:100%;aspect-ratio:16/9;border-radius:14px;object-fit:cover;display:block}
+button,label{font:inherit;font-weight:600;color:white;display:block;text-align:center;width:100%;padding:16px 14px;border:1px solid #ffffff45;border-radius:19px;background:#ffffff14;cursor:pointer;margin-top:16px}
+figure button{position:absolute;right:5px;top:5px;background:#091522ba;width:34px;height:34px;margin:0;padding:0;border-radius:50%;font-size:20px}
+#send{background:#c9f4f6;color:#10243a}#send:disabled{opacity:.42;cursor:default}
+small{display:block;color:#abc0d5;font-size:13px;text-align:center;margin-top:18px}
+output{display:block;text-align:center;margin-top:20px}
+[hidden]{display:none}
+</style>
+<main><header><svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linejoin="round"><path d="M2 11L12 3 22 11M5 9V21H19V9M10 21V15H14V21"/></svg>Clean Home</header>
+<h1>TV backgrounds</h1>
+<p>Choose up to 24 photos. Each photo is cropped to fit your TV. Your existing photos stay in the album.</p>
+<div id="grid"></div><label id="pick">＋ Choose photos<input hidden type="file" id="files" accept="image/*" multiple></label>
+<button id="send" disabled>Upload to TV</button><output role="status" id="status"></output>
+<small>Keep this page and the TV upload screen open.<br>Only use a trusted home network.</small></main>
+<script>
+const $=id=>document.getElementById(id),photos=[],token=location.hash.slice(1);
+let busy=false;
+function statusText(t){$("status").textContent=t}
+function update(){
+ $("grid").replaceChildren();
+ photos.forEach((p,i)=>{
+ const f=document.createElement("figure"),im=new Image(),b=document.createElement("button");
+ im.src=p.url;im.alt="Photo "+(i+1);b.textContent="×";b.disabled=busy;b.setAttribute("aria-label","Remove "+im.alt);
+ b.onclick=()=>{URL.revokeObjectURL(p.url);photos.splice(i,1);update()};f.append(im,b);$("grid").append(f);
+ });
+ $("pick").hidden=busy||photos.length===24;$("send").disabled=busy||!photos.length;
+ $("send").textContent=photos.length?"Upload "+photos.length+" photo"+(photos.length===1?"":"s")+" to TV":"Upload to TV";
+}
+async function prepare(file){
+ if(file.size>41943040||!file.type.startsWith("image/")||file.type.includes("svg"))throw Error("Choose a photo under 40 MB.");
+ const img=new Image(),url=URL.createObjectURL(file);
+ try{
+ img.src=url;await img.decode();
+ const cv=document.createElement("canvas"),ctx=cv.getContext("2d");cv.width=1920;cv.height=1080;
+ const ratio=Math.max(1920/img.naturalWidth,1080/img.naturalHeight),w=img.naturalWidth*ratio,h=img.naturalHeight*ratio;
+ ctx.drawImage(img,(1920-w)/2,(1080-h)/2,w,h);
+ const blob=await new Promise(r=>cv.toBlob(r,"image/jpeg",.88));cv.width=0;
+ if(!blob||blob.size>3145728)throw Error("Could not resize photo.");
+ return {blob,url:URL.createObjectURL(blob)};
+ }finally{URL.revokeObjectURL(url)}
+}
+$("files").onchange=async e=>{
+ const files=Array.from(e.target.files);e.target.value="";if(busy)return;busy=true;update();let skipped=0;
+ for(const f of files){if(photos.length>=24){skipped++;continue}
+ statusText("Preparing photo "+(photos.length+1)+"…");try{photos.push(await prepare(f))}catch(err){skipped++}}
+ busy=false;update();statusText(skipped?skipped+" skipped. Choose readable photos under 40 MB.":"");
+};
+async function sendLocal(){
+ const parts=[];
+ for(const p of photos){let len=new DataView(new ArrayBuffer(4));len.setUint32(0,p.blob.size);parts.push(len.buffer,p.blob)}
+ const res=await fetch("/photos",{method:"POST",headers:{"X-Session":token},body:new Blob(parts,{type:"application/octet-stream"}),credentials:"omit",redirect:"error"});
+ if(!res.ok)throw Error(res.status===409?"Album full. Remove photos and retry.":"Upload failed. Scan a new code and retry.");
+}
+$("send").onclick=async()=>{
+ if(!photos.length||busy)return;busy=true;update();statusText("Sending photos…");
+ try{
+ if(window.sendToPeer)await window.sendToPeer(photos,token,statusText);
+ else await sendLocal();
+ statusText("Saved on your TV. You can close this page.");$("send").hidden=true;
+ }catch(e){busy=false;update();statusText(e.message+" Keep the TV upload screen open.")}
+};
+</script></html>

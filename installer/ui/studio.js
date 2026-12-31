@@ -43,7 +43,14 @@ function editorPage(t,key){
  overview=key;selectedTV=t.id;note=null;clearTimeout(timer);
  page.innerHTML='<div class="managePage"><h1>'+esc(title)+'</h1><div id="editor"></div></div>';
  addOverviewBack(t,key);
- render(t,$("#editor"),draft);
+ const container=$("#editor");
+ if(key==="photos"){
+   container.textContent="Loading your backgrounds…";
+   api("state").then(fresh=>{
+     const tv=fresh.tvs?.find(item=>item.id===t.id);
+     if(tv?.pick){t.pick.pictures=tv.pick.pictures||[];draft.pictures=t.pick.pictures.slice()}
+   }).catch(()=>{}).finally(()=>{if(container.isConnected)render(t,container,draft)});
+ }else render(t,container,draft);
  paintSide();page.scrollTop=0;page.focus();
 }
 function openSection(t,k){
@@ -345,22 +352,27 @@ function bindBackgrounds(model){
 }
 function editPhotos(t,host,draft){
  host.innerHTML='<div class="editor">'+backgroundForm(false)+
-   '<p>Apply backgrounds sends only your photo selection. Clean Home stays installed and keeps your other settings.</p>'+
-   '<div class="row end"><button id="cancelPictures" class="plain">Cancel</button><button id="savePictures" class="main">Apply backgrounds</button></div><div id="photoResult"></div></div>';
+   '<p>Upload opens Clean Home on your TV. To add photos from a phone, keep Setup open and go to Settings → Appearance → Upload from phone on your TV.</p>'+
+   '<div class="row end"><button id="cancelPictures" class="plain">Cancel</button><button id="savePictures" class="main">Upload to TV</button></div><div id="photoResult"></div>'+
+   '<details id="manualHelp"><summary>Troubleshooting</summary><p>Open an enrolled Native Lab on your TV to send directly. If automatic delivery fails, choose manual transfer and open Import backgrounds on the TV. Use a trusted home network.</p><button id="nativePictures">Upload to Native Lab</button><p></p><button id="manualPictures">Start manual transfer</button></details></div>';
  bindBackgrounds(draft);
  const cancel=$("#cancelPictures"),apply=$("#savePictures"),input=$("#photos"),result=$("#photoResult");
  cancel.onclick=()=>$("#overviewBack").click();
  let session="",poll=0,stopping=false,failures=0;
  function request(op){
   const payload={op,tv:t.id,transferId:session};
-  if(op==="start")payload.pictures=draft.pictures;
+  if(op==="start"||op==="manual"||op==="native"){
+   payload.pictures=draft.pictures;
+   payload.known=(t.pick.pictures||[]).map(p=>p.id);
+  }
   return api("photo-transfer",payload);
  }
  function finish(message,success=false){
   clearTimeout(poll);
   changing=stopping=input.disabled=apply.disabled=cancel.disabled=false;
   session="";
-  apply.textContent=success?"Apply backgrounds":"Retry transfer";
+  $("#manualHelp").hidden=false;
+  apply.textContent=success?"Upload to TV":"Retry transfer";
   result.innerHTML='<div role="status" class="message '+(success?'good':'info')+'">'+esc(message)+'</div>';
   if(success)t.pick.pictures=draft.pictures.slice();
   result.scrollIntoView({block:"nearest"});
@@ -370,18 +382,20 @@ function editPhotos(t,host,draft){
    finish(state.total?"The TV confirmed your backgrounds. You can close Setup.":"The TV confirmed removal of your personal backgrounds.",true);
    return;
   }
-  if(!state.code){
-   const why=state.status==="cancelled"?"Transfer cancelled.":state.status==="expired"?"Pairing expired.":"Transfer stopped.";
+  if(!["waiting","receiving"].includes(state.status)){
+   const why=state.status==="cancelled"?"Transfer cancelled.":state.status==="expired"?"No confirmation from the TV. Check that Clean Home is open and both devices are on the same home network.":state.status==="changed"?"A different TV answered. Check your saved TV.":"Transfer stopped.";
    finish(why+" Your selection is still here.");
    return;
   }
   if(!session){
    session=state.transferId;
-   result.innerHTML='<div class="message info"><b>Pair with '+esc(t.name||t.ip)+'</b>'+
-    '<p>On your TV, open Clean Home → Settings → Appearance → Import backgrounds. Enter this address and one-time code.</p>'+
+   const details=state.code&&state.address?
+    '<p>Open Import backgrounds on your TV. Keep Setup open while you enter these details.</p>'+
     '<p>Address &nbsp; <b style="user-select:text">'+esc(state.address)+'</b></p>'+
-    '<p>Code &nbsp; <b style="font-family:monospace;letter-spacing:1px;user-select:text;overflow-wrap:anywhere">'+esc(state.code.match(/.{1,5}/g).join(" "))+'</b></p>'+
-    '<p>Keep Setup open. Allow private network access if prompted. If Import backgrounds is missing, update the TV app first.</p>'+
+    '<p>Code &nbsp; <b style="font-family:monospace;letter-spacing:1px;user-select:text;overflow-wrap:anywhere">'+esc(state.code.match(/.{1,5}/g).join(" "))+'</b></p>':
+    '<p>Keep Setup open until your TV confirms. If Clean Home does not appear, open it on the TV. Allow private network access if prompted.</p>';
+   result.innerHTML='<div class="message info"><b>Sending to '+esc(t.name||t.model||"your TV")+'</b>'+
+    details+
     '<div class="row"><progress id="photoProgress" max="'+Math.max(1,state.total)+'"></progress><span id="photoStatus" role="status"></span></div>'+
     '<button id="stopTransfer" class="plain">Cancel transfer</button></div>';
    $("#stopTransfer").onclick=()=>refresh(true);
@@ -408,19 +422,23 @@ function editPhotos(t,host,draft){
    stopping=false;
    $("#stopTransfer").disabled=false;
    $("#photoStatus").textContent="Reconnecting to Setup…";
-   if(++failures>=3)finish("Could not confirm transfer status. The code expires after 10 minutes. Check the TV before retrying.");
+   if(++failures>=3)finish("Could not confirm delivery. Check the TV before retrying.");
    else poll=setTimeout(()=>refresh(stop),1200);
   }
  }
- apply.onclick=async()=>{
+ apply.onclick=()=>begin("start");
+ $("#manualPictures").onclick=()=>begin("manual");
+ $("#nativePictures").onclick=()=>begin("native");
+ async function begin(op){
   const count=draft.pictures.length;
-  const action=count?"Replace personal backgrounds on "+(t.name||t.ip)+" with "+count+(count===1?" photo?":" photos?"):"Remove all personal backgrounds from "+(t.name||t.ip)+"?";
-  if(changing||!await approved("Apply backgrounds",action+" Use a trusted home network. Setup opens a temporary local HTTP connection for this TV. Your photos are encrypted and the pairing code expires after 10 minutes."))return;
+  if(changing)return;
+  if(!count&&!await approved("Remove backgrounds","Remove all personal backgrounds from "+(t.name||t.model||"this TV")+"?"))return;
   failures=0;
   changing=input.disabled=apply.disabled=cancel.disabled=true;
+  $("#manualHelp").hidden=true;
   result.textContent="Checking photos and preparing transfer…";
   result.scrollIntoView({block:"nearest"});
-  try{update(await request("start"))}catch(e){finish(e.message)}
+  try{update(await request(op))}catch(e){finish(e.message)}
  };
 }
 document.addEventListener("click",e=>{if(changing&&document.querySelector(".photoDrop")&&!e.target.closest("dialog,#stopTransfer")){e.preventDefault();e.stopImmediatePropagation()}},true);

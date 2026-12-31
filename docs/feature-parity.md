@@ -1,22 +1,30 @@
 # Clean Home on Samsung TV
 
-Setup 1.2.0 offers automatic web variant selection and a web-only override. Model year and browser engine are estimates. Check reported firmware, signing and runtime on the exact TV. Missing capabilities stay unknown. A successful benchmark does not qualify an entire model family for automatic native installation.
+Setup 1.3.0 offers automatic web variant selection and a web-only override. Model year and browser engine are estimates. Check reported firmware, signing and runtime on the exact TV. Missing capabilities stay unknown. A successful benchmark does not qualify an entire model family for automatic native installation.
 
-| Feature | Web 1.8.0 | Native Lab 0.1.1 | Test boundary |
+| Feature | Web 1.9.0 | Native Lab 0.2.0 | Test boundary |
 |---|---|---|---|
-| Apps, dock, remote focus | Full launcher | Animated dock and app list, pins | [Same-scene benchmark](native.md) exercises isolated test apps |
+| Apps, dock, remote focus | Full launcher | Animated dock, 18-tile paged grid and pins | [Same-scene benchmark](native.md) exercises isolated test apps |
 | HDMI, Home and volume | Samsung APIs and configured Home mapping | TV viewer request, resume and media volume | Native switching, return and TV-wide volume need hardware tests |
-| Photos | Import under Settings → Appearance | Backgrounds → Import backgrounds | Synthetic LAN tests with actual Go server, Chrome and .NET host |
+| Photos | Automatic Setup and QR via Setup | Local QR server, provisioned Setup or manual import | Synthetic LAN tests with actual Go server, Chrome and .NET host |
+| Wallpaper library | Daily, categories, favorites and animated themes | Shared 132 stills, daily photo and favorites | Network availability varies |
 | SmartThings | Personal token or private OAuth | Personal token or private OAuth, limited controls | Mock status, commands and renewal |
 | Google Nest | Thermostat readings and supported fan timer | Thermostat readings | Simulated responses only |
 | Home Assistant | Hub OAuth or long-lived token | Hub long-lived token | Hub required |
-| Weather, news, stocks | Widgets and detail pages | Today menu with city lookup, forecast, feed summaries and daily prices | Host parser tests |
-| Streaming search, widgets, Spotify, full Control Center | Web UI | Use the web launcher | Port pending |
+| Weather, news, stocks | Widgets and detail pages | Rotating widgets, hourly forecasts, single-source ticker, feed summaries and monthly stock charts | Host parser tests |
+| Where to Watch | Search and provider launches | Title and region search with provider links | Parser fixtures only, deep links vary by provider |
+| Spotify, full Control Center, full news articles, web themes and migration | Web UI | Use the web launcher | Port pending |
 | Preferences, TV credentials | Web app storage | Separate private data, secure storage when available | No cross-app migration |
 
 ## Run the preview
 
 Install .NET 8 and configure a Samsung TV signing profile in Tizen Studio. From PowerShell run `native/launcher/build.ps1 -Profile YOUR_PROFILE -Tizen PATH_TO_TIZEN_CLI`. The signed TPK stays under native/launcher/bin/signed. Use the Samsung developer tools to install it separately on your registered test TV. Keep the web app installed and its Home mapping unchanged. To roll back, launch Clean Home and remove only Clean Home Native Lab. Never distribute certificates, signed personal builds or activation codes.
+
+For automatic desktop delivery in Native Lab, pass -SetupTV with the exact saved TV name or ID to the signing script. The default profile source is CleanHomeSetup/tvs.json under ApplicationData. Override it with -SetupProfiles when necessary. Only the selected TV’s private upload connection is added to the signed package under bin/private/signed. Keep that file private. With Native Lab open choose **Troubleshooting → Upload to Native Lab** in Setup. This uses TCP 48629. Rebuild the private package when the TV is enrolled again. The standard build has no connection key.
+
+The phone dashboard in **Settings → Backgrounds → Upload from phone** uses a five-minute local HTTP listener on the TV. Only use trusted home Wi-Fi. A mobile Chromium simulation verified two-photo uploads, invalid file and session handling and storage on a .NET host. The new native screens, TV listener, remote selection and one-click delivery still need hardware verification. Native uses translucent SVG surfaces and does not reproduce every web visual effect.
+
+### Earlier importer checks
 
 On one S90C running Tizen 9, an isolated signed WGT using the actual importer received three synthetic images from the Go transfer server. The server closed, the page reloaded, and all three hashes, decoded dimensions, catalog entries and rotation flag matched. The test stubbed wallpaper rendering. An isolated TPK using PhotoImport.cs also acknowledged three images. After the server shut down, a second process launch loaded and verified all three hashes. These checks cover app-private persistence on that TV. End-to-end remote entry, actual displayed rotation and a TV power cycle still need validation.
 

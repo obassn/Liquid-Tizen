@@ -7,3 +7,4 @@ settings.json
 *.wgt
 *.p12
 *.pem
+/installer/ui/phone.html

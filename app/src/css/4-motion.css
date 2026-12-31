@@ -52,7 +52,6 @@
 /* Full effects only: the soft edge on the headlines costs a second drawing pass. */
 .fullEffects #headlines{-webkit-mask-image:linear-gradient(to right,transparent,#000 3%,#000 97%,transparent);mask-image:linear-gradient(to right,transparent,#000 3%,#000 97%,transparent)}
 .toast:not(.show){visibility:hidden}
-#stage #controls-list section:has(>.option:nth-child(8))>.option{min-height:0;height:70px;padding-top:0;padding-bottom:0;margin-bottom:9px;margin-top:0}
 
 /* Prepared glass, one layer per wallpaper. */
 #lenses{position:absolute;inset:0;z-index:2;pointer-events:none}

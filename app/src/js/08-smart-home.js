@@ -472,8 +472,8 @@
   function thingKey(k){if(!homeKey(k)&&k===10009)closeThings();}
   things.addEventListener("click",homeClick);
 
-  var groups=["Weather","News","Appearance","Inputs","Console","TV & network","Widgets","Wallpapers","Language & region","About"];
-  var groupIcons=["weather","news","theme","hdmi","ps5","gear","widgets","theme","globe","about"];
+  var groups=["Weather","News","Appearance","Inputs","Console","TV & network","Widgets","Wallpaper rotation","Language & region","About","Apps & dock"];
+  var groupIcons=["weather","news","theme","hdmi","ps5","gear","widgets","theme","globe","about","all"];
   var group=0, row=-1, notice="";
   var intervals=[0,5,10,15,20,30,60,120,300],rotationTimer=0,widgetHover=false;
   if(!intervals.includes(prefs.widgetSeconds))prefs.widgetSeconds=15;
