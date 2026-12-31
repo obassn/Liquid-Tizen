@@ -18,7 +18,9 @@ Setup 1.2.0 offers automatic web variant selection and a web-only override. Mode
 
 Install .NET 8 and configure a Samsung TV signing profile in Tizen Studio. From PowerShell run `native/launcher/build.ps1 -Profile YOUR_PROFILE -Tizen PATH_TO_TIZEN_CLI`. The signed TPK stays under native/launcher/bin/signed. Use the Samsung developer tools to install it separately on your registered test TV. Keep the web app installed and its Home mapping unchanged. To roll back, launch Clean Home and remove only Clean Home Native Lab. Never distribute certificates, signed personal builds or activation codes.
 
-On one S90C running Tizen 9, an isolated signed WGT using the actual importer received three synthetic images from the Go transfer server. The server closed, the page reloaded, and all three hashes, decoded dimensions, catalog entries and rotation flag matched. The test stubbed wallpaper rendering. A full power cycle and native TV import remain unverified.
+On one S90C running Tizen 9, an isolated signed WGT using the actual importer received three synthetic images from the Go transfer server. The server closed, the page reloaded, and all three hashes, decoded dimensions, catalog entries and rotation flag matched. The test stubbed wallpaper rendering. An isolated TPK using PhotoImport.cs also acknowledged three images. After the server shut down, a second process launch loaded and verified all three hashes. These checks cover app-private persistence on that TV. End-to-end remote entry, actual displayed rotation and a TV power cycle still need validation.
+
+An instrumented Windows Setup build opened its native chooser twice, first selecting one photo and then adding two. A drop test included a 4K JPEG and rejected duplicates. The two web builds passed offline reload, cancellation, corrupted imports, lost acknowledgement, retry, reuse and clearing. In desktop Chrome with V8 old-space limits of 64, 128 and 256 MB and CPU slowdown factors of 4, 2 and 1, all six runs returned to the dock without script errors. Key handler p95 ranged from 1.5 to 5.3 ms. This measures JavaScript processing on the test PC only.
 
 ## Shared photo contract
 
