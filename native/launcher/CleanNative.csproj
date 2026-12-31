@@ -11,7 +11,7 @@
   <ItemGroup>
     <PackageReference Include="BouncyCastle.Cryptography" Version="2.6.2" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
-    <TizenTpkUserIncludeFiles Include="../../app/static/wallpapers/default.jpg;../../app/static/icons/apps/*.png">
+    <TizenTpkUserIncludeFiles Include="../../app/news-sources.json;../../app/static/wallpapers/default.jpg;../../app/static/icons/apps/*.png">
       <TizenTpkSubDir>res</TizenTpkSubDir>
     </TizenTpkUserIncludeFiles>
     <TizenTpkUserIncludeFiles Include="../../app/static/icon.png">

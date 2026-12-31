@@ -303,5 +303,5 @@
     
   });
   document.addEventListener("keyup", onKeyUp);
-  start();
+  if(localAccountEnabled())restoreLocalAccount().then(start,start);else start();
 })();

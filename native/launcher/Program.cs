@@ -17,6 +17,7 @@ sealed partial class NativeHome : NUIApplication
 {
     class Tile { public string Id, Name, Icon; }
     class Preferences {
+        public string city="";
         public int schema=1, hdmi=1, wallMinutes=15, photo=0;
         public List<string> dock=new List<string>();
     }
@@ -25,10 +26,10 @@ sealed partial class NativeHome : NUIApplication
     readonly List<TextLabel> labels=new List<TextLabel>();
     readonly List<Action> actions=new List<Action>();
     readonly ConcurrentQueue<Action> jobs=new ConcurrentQueue<Action>();
-    readonly string[] nav={"All apps","Control Center","Smart home","Backgrounds","Settings"};
+    readonly string[] nav={"All apps","Control Center","Smart home","Backgrounds","Settings","Today"};
     readonly View[] cards=new View[7];
     readonly ImageView[] icons=new ImageView[7];
-    readonly TextLabel[] captions=new TextLabel[7],tabs=new TextLabel[5];
+    readonly TextLabel[] captions=new TextLabel[7],tabs=new TextLabel[6];
     readonly ImageView[] background=new ImageView[2];
     readonly Color glass=new Color(.065f,.10f,.20f,.83f);
     readonly Color muted=new Color(.79f,.84f,.94f,1);
@@ -75,7 +76,7 @@ sealed partial class NativeHome : NUIApplication
         clock=Text(root,"",90,92,104,550);
         date=Text(root,"",96,221,31,680);
         widget=Text(root,"",1280,465,33,570);
-        var bar=Place(root,new View{BackgroundColor=glass},745,65,1080,86);
+        var bar=Place(root,new View{BackgroundColor=glass},535,65,1290,86);
         for(int i=0;i<nav.Length;i++)tabs[i]=Text(bar,nav[i],10+i*212,9,26,212,68,true);
         title=Text(root,"",100,667,55,1550);
         notice=Text(root,"",96,976,24,1740);
@@ -196,6 +197,7 @@ sealed partial class NativeHome : NUIApplication
         version++;page="";top=-1;completing=null;input="";cancel?.Cancel();panel.Hide();Paint(false);
     }
     void Menu(int n,int at=0){
+        if(n==5){Today();return;}
         if(n==0){Library();return;}
         if(n==2){Devices();return;}
         Begin(nav[n],"Use the arrows to browse and OK to select. Back returns home.");

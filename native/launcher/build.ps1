@@ -18,7 +18,7 @@ try {
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $zip=[IO.Compression.ZipFile]::OpenRead($result)
     try {
-        foreach ($entry in @("author-signature.xml","signature1.xml","bin/CleanNative.dll","bin/Newtonsoft.Json.dll","bin/BouncyCastle.Cryptography.dll","res/default.jpg","shared/res/bench.png","tizen-manifest.xml","CleanNative.deps.json")) {
+        foreach ($entry in @("author-signature.xml","signature1.xml","bin/CleanNative.dll","bin/Newtonsoft.Json.dll","bin/BouncyCastle.Cryptography.dll","res/default.jpg","res/news-sources.json","shared/res/bench.png","tizen-manifest.xml","CleanNative.deps.json")) {
             if (!$zip.GetEntry($entry)) { throw "Missing $entry" }
         }
     } finally { $zip.Dispose() }

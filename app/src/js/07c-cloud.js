@@ -4,16 +4,17 @@
   function cloudError(code){var e=Error("Smart home authorization");e.code=code;return e;}
   function isCloud(){return ["samsung","nest"].includes(CONFIG.smartthings?.provider);}
   function homeProvider(){return CONFIG.smartthings?.provider==="ha"?"Home Assistant":CONFIG.smartthings?.provider==="nest"?"Google Nest":"SmartThings";}
-  function cloudStore(value){
+  function cloudStore(value,slot="active"){
     return new Promise(function(resolve,reject){
-      var open=indexedDB.open("clean-home-accounts",1);
+      var open=indexedDB.open("clean-home-accounts",1),expired=false;
+      var timeout=setTimeout(()=>{expired=true;reject(cloudError("storage"));},4000);
       open.onupgradeneeded=()=>open.result.createObjectStore("keys");
       open.onerror=open.onblocked=()=>reject(cloudError("storage"));
       open.onsuccess=function(){
-        var db=open.result;
+        var db=open.result;clearTimeout(timeout);if(expired){db.close();return;}
         try{
           var tx=db.transaction("keys",value?"readwrite":"readonly"),store=tx.objectStore("keys");
-          var op=value?store.put(value,"active"):store.get("active");
+          var op=value?store.put(value,slot):store.get(slot);
           tx.oncomplete=()=>{db.close();resolve(op.result);};
           tx.onabort=()=>{db.close();reject(cloudError("storage"));};
         }catch(e){db.close();reject(cloudError("storage"));}
@@ -27,7 +28,9 @@
   async function cloudUnlock(code){
     if(cloudSession)return cloudSession;
     if(!window.crypto?.subtle||!window.indexedDB)throw cloudError("storage");
-    var cfg=CONFIG.smartthings,stored=await cloudStore(),key,bytes;
+    var cfg=CONFIG.smartthings;
+    if(cfg.direct)return cloudSession={grant:{origin:cfg.origin,device:cfg.token}};
+    var stored=await cloudStore(),key,bytes;
     if(stored?.ref===cfg.token){
       if(stored.revoked){cloudRevoked=true;throw cloudError(401);}
       key=stored.key;bytes=stored.bytes;
@@ -57,7 +60,7 @@
         headers:{"Content-Type":"application/json",Authorization:"Bearer "+g.device},signal:ctrl.signal,redirect:"error",cache:"no-store",credentials:"omit",referrerPolicy:"no-referrer"});
       if(res.status===401){
         cloudRevoked=true;cloudSession=null;
-        await cloudStore({ref:cfg.token,revoked:true});throw cloudError(401);
+        if(cfg.direct)await cloudStore({revoked:true},"tv");else await cloudStore({ref:cfg.token,revoked:true});throw cloudError(401);
       }
       if(!res.ok)throw cloudError(res.status);
       var data=await res.json();
@@ -73,7 +76,7 @@
     catch(e){if(e.code==="pair")editTVToken();else toast(stError(e));return;}
     closeControls();openSim(true,"things");
   }
-  function smartSettings(){
+  function openConfiguredHome(){
     if(isCloud())openCloudHome();
     else if(CONFIG.smartthings?.token){closeControls();openSim(true,"things");}
     else editTVToken();

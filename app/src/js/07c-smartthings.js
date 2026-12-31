@@ -97,6 +97,7 @@
   function stError(e){
     if(e?.code==="pair")return "Open Settings → TV & network → Smart home to pair.";
     if(e?.code==="storage")return "This TV cannot store secure connections.";
+    if(CONFIG.smartthings?.direct&&e?.code===401)return "Access expired. Reconnect in Settings → TV & network → Smart home.";
     if(CONFIG.smartthings?.sealed&&e?.code===401)return "Authorization revoked. Reconnect in Setup.";
     if(CONFIG.smartthings?.provider==="nest")return "Check Google Nest permissions and connectivity.";
     if(CONFIG.smartthings?.provider==="ha"){

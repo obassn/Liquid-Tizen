@@ -14,6 +14,7 @@
   }
   async function haAuthorize(){
     var cfg=CONFIG.smartthings;
+    if(cfg.direct)return cfg.token;
     if(haRevoked)throw haError(401);
     if(haAccess&&Date.now()<haExpires)return haAccess;
     if(!haRefresh)haRefresh=(async function(){

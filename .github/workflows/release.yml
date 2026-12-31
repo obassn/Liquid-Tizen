@@ -32,8 +32,12 @@ jobs:
           go-version: '1.26.x'
           cache: false
       - run: node tools/cloud-test.cjs
+      - run: npm install --no-save --ignore-scripts playwright-core@1.58.2
+      - run: node tools/account-test.cjs
+      - run: node native/web-test.cjs
       - run: cd oauth-service && go test ./...
       - run: dotnet run --project tools/native-cloud-tests
+      - run: dotnet run --project tools/today-tests
       - run: dotnet build tools/import-host -c Release
       - run: dotnet build native/CleanBench.csproj -c Release
       - run: dotnet build native/launcher/CleanNative.csproj -c Release
@@ -81,7 +85,7 @@ jobs:
         with:
           path: release
           merge-multiple: true
-      - run: git archive --format=zip --output=release/CleanHome-Lab-source.zip HEAD native oauth-service docs app/static tools/import-host tools/native-cloud-tests
+      - run: git archive --format=zip --output=release/CleanHome-Lab-source.zip HEAD native oauth-service docs app/static tools/import-host tools/native-cloud-tests tools/today-tests
       - run: cd release && sha256sum app-*.zip Clean* > SHA256SUMS.txt
       - name: Publish
         env: {GH_TOKEN: "${{ github.token }}"}

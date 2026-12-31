@@ -166,9 +166,7 @@
         }
         await stApi("/v1/devices",{token:token});
         if(tokenDialog!==box)return;
-        localStorage.setItem("tv-st-token",JSON.stringify({token:token,stamp:CONFIG.stamp||""}));
-        CONFIG.smartthings={token:token};cancelSleep();prefs.controlTV="";savePrefs();stEpoch++;
-        stState.meta={};stState.devices=[];stState.scenes=[];stState.rooms={};devices=[];stScenes=[];stAt=0;close();syncThings(false);
+        await saveLocalAccount({token:token,direct:true});
       }catch(err){box.querySelector("[role=status]").textContent=stError(err);buttons[0].disabled=false;}
     };
     field.focus();
