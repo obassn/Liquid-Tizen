@@ -23,6 +23,10 @@
       img.alt="";
       img.className=/tv.svg|gear.svg/.test(src)?"symbol":"appicon";
       img.decoding="async";
+      if(state.view==="grid"){
+        img.loading="lazy";
+        img.fetchPriority="low";
+      }
       art.classList.add("wait");
       img.onload=function(){
         if(img.naturalWidth<16)return;
