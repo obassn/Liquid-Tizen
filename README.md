@@ -1,6 +1,6 @@
 # Clean Home for Samsung TVs
 
-**Clean Home 1.9.0** puts your apps, HDMI inputs, news, weather and smart home on one screen. **Clean Home Setup 1.3.0** installs it from Windows, macOS or Linux. Once installation finishes, you can turn the computer off.
+**Clean Home 1.9.1** puts your apps, HDMI inputs, news, weather and smart home on one screen. **Clean Home Setup 1.4.0** installs it from Windows, macOS or Linux. Once installation finishes, you can turn the computer off.
 
 ![Clean Home with a console shortcut, app dock, weather and market widget](docs/screenshots/home.jpg)
 
@@ -31,7 +31,7 @@ Windows builds are unsigned. The macOS apps have ad hoc signatures and are not n
 
 ### Bring your own backgrounds
 
-Install Clean Home 1.9.0 once using Setup 1.3.0 on the computer you want to use for uploads. This saves a separate connection for each TV. Keep the computer and TV on the same trusted private network.
+Install Clean Home 1.9.1 once using Setup 1.4.0 on the computer you want to use for uploads. This saves a separate connection for each TV. Keep the computer and TV on the same trusted private network.
 
 **From your computer** open **Overview → Backgrounds**, drop your pictures or select files, then choose **Upload to TV**. Setup opens Clean Home if developer access is available. If it stays on another screen, open Clean Home yourself. There is no address or code to type during an automatic transfer.
 

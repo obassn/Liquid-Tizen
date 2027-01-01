@@ -1,5 +1,9 @@
 # Changes
 
+## 1.4.0
+
+Includes Clean Home 1.9.1. This update improves frame responsiveness, resize handling, Liquid Glass rendering and app icon loading.
+
 ## 1.3.0
 
 Includes Clean Home 1.9.0. Update the TV once to enable **Upload to TV** without typing codes or network addresses. For phone uploads leave Setup open and scan the QR code under **Settings → Appearance → Upload from phone**. Use trusted Wi-Fi. Settings now groups Home, devices and general preferences, with separate screens for wallpaper rotation and the screensaver.
