@@ -2,7 +2,7 @@
 
 Setup 1.3.0 offers automatic web variant selection and a web-only override. Model year and browser engine are estimates. Check reported firmware, signing and runtime on the exact TV. Missing capabilities stay unknown. A successful benchmark does not qualify an entire model family for automatic native installation.
 
-| Feature | Web 1.9.0 | Native Lab 0.4.0 | Test boundary |
+| Feature | Web 1.9.0 | Native Lab 0.5.0 | Test boundary |
 |---|---|---|---|
 | Apps, dock, remote focus | Full launcher | Live dock editing, hide, pin, reset and 18-tile paged grid | Headless key tests. [Earlier benchmark](native.md) covers isolated apps |
 | HDMI, Home and volume | Samsung APIs and configured Home mapping | TV viewer request, resume and media volume | Native switching, return and TV-wide volume need hardware tests |
@@ -20,7 +20,7 @@ Setup 1.3.0 offers automatic web variant selection and a web-only override. Mode
 | Themes and migration | Web themes and preferences | No animated theme parity or shared preferences yet | Keep the web app installed |
 | Preferences, TV credentials | Web app storage | Separate private data, secure storage when available | No cross-app migration |
 
-## Using Native Lab 0.4.0
+## Using Native Lab 0.5.0
 
 - In **Settings → Widgets → Stock watchlist**, search by company or symbol. Opening a result with available prices adds it to the rotating widgets. Choose a saved symbol to open or remove it. One symbol stays on the list.
 - On a market widget, press OK to open the chart. Left and right change intervals from one minute to one year. Down switches between all hours, pre-market, regular trading and after-hours when the provider supplies session information. OK inspects individual bars. Up enters headlines, OK reads an article and Back returns to the chart. Prices may be delayed. The chart samples at most 110 columns while inspection retains individual bars.
@@ -52,3 +52,7 @@ Setup serves schema 1 with a transferId and ordered pictures containing id, sha2
 ## Checks before enabling a model
 
 Run both web builds, the NUI projects and provider tests in CI. After building the web bundles, run the Go installer tests with CLEANHOME_TEST_PRIVATE_IP set to the computer's own private IPv4 and Chrome and playwright-core installed. Repeat with CLEANHOME_IMPORT_HOST set to the absolute path of the compiled ImportHost.dll. Before promoting a model, verify signed installs, true cold start, physical remote response, HDMI return, background persistence, account revocation and rollback on that firmware. Neither test fixture measures actual panel presentation or full launcher performance.
+
+## Weather and live themes in 0.5.0
+
+Native weather includes seven day cards, six hour pages, sunrise and sunset, wind, humidity and selectable Open-Meteo models. Appearance offers clear glass, Aurora and Sunset, plus smooth or animated live themes. Reduced motion disables animation. Weather and scene rendering still need comparison on a TV.

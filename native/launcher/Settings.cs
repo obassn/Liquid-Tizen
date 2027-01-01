@@ -122,7 +122,18 @@ sealed partial class NativeHome
         case 0:
             bool hasCity=!string.IsNullOrEmpty(prefs.city);
             Option("Location",TodaySearch,hasCity?prefs.city.Split('|')[0]:"Choose a city");
-            if(hasCity)Option("View forecast",TodayWeather);
+            Option("Weather source",()=>{
+                prefs.weatherModel=(prefs.weatherModel+1)%TodayData.ModelNames.Length;
+                forecast=null;weatherCity="";weatherExpiry=checkWidget=DateTime.MinValue;Save();
+            },TodayData.ModelNames[prefs.weatherModel]);
+            Option("Temperature",()=>{
+                prefs.fahrenheit=!prefs.fahrenheit;if(forecast!=null)lastWeather=WeatherSummary(forecast);Save();
+            },prefs.fahrenheit?"Fahrenheit":"Celsius");
+            Option("Show on Home",()=>{prefs.showWeather=!prefs.showWeather;Save();},prefs.showWeather?"On":"Off");
+            if(hasCity){
+                Option("7-day forecast",TodayWeather);
+                Option("Refresh weather",()=>{weatherExpiry=DateTime.MinValue;TodayWeather();});
+            }
             Option("Today",Today);
             note="Your location is used for the forecast and weather widget.";
             break;
@@ -135,7 +146,9 @@ sealed partial class NativeHome
             Option("Wallpaper",LibraryCategories);
             Option("Upload from phone",PhoneUpload,"QR code");
             Option("Reduce motion",()=>{prefs.reduceMotion=!prefs.reduceMotion;Save();},prefs.reduceMotion?"On":"Off");
-            Option("Clock format",ToggleClock,clock);
+            Option("Theme",()=>{prefs.theme=(prefs.theme+1)%3;Save();},prefs.theme==1?"Aurora":prefs.theme==2?"Sunset":"Clear glass");
+            Option("Live theme",()=>{prefs.live=(prefs.live+1)%3;Save();},prefs.live==0?"Off":prefs.live==1||prefs.reduceMotion?"Smooth":"Full");
+            note=prefs.reduceMotion?"Reduce motion pauses animated effects.":"Smooth follows sunrise and weather. Full adds moving clouds and precipitation.";
             if(photos.Length>0)Option("My photos",()=>{prefs.backdrop="";prefs.photo++;ShowPhoto();Save();Home();},photos.Length+" photos");
             Option("Wallpaper rotation",()=>{
                 int[] values={0,1,5,15,30,60,180,360,720,1440};

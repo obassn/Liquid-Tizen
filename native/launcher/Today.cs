@@ -58,28 +58,14 @@ sealed partial class NativeHome
     {
         string city=prefs.city;
         if(forecast!=null&&weatherCity==city&&DateTime.Now<weatherExpiry){WeekPage();return;}
-        TodayLoad(city.Split('|')[0],ct=>TodayData.Weather(city,ct),rows=>{
+        TodayLoad(city.Split('|')[0],ct=>TodayData.Weather(city,ct,prefs.weatherModel),rows=>{
             CacheWeather(city,rows);WeekPage();
         },TodayWeather);
     }
     void CacheWeather(string city, TodayData.Week rows){
         weatherCity=city;forecast=rows;weatherExpiry=DateTime.Now.AddMinutes(15);
-        lastWeather=rows[0];
-    }
-    void WeekPage(int day=0){
-        Begin(weatherCity.Split('|')[0],forecast[0]+"     •     Open-Meteo     •     Select a day for hours");
-        parentPage=Today;
-        for(int i=1;i<forecast.Count;i++){
-            int selected=i-1;
-            Add(forecast[i],()=>HourPage(selected));
-        }
-        Add("Change city",TodaySearch);Add("Back to Today",Today);Render(day);
-    }
-    void HourPage(int day){
-        Begin(weatherCity.Split('|')[0],forecast[day+1]+"     •     Local time");
-        parentPage=()=>WeekPage(day);
-        foreach(string row in forecast.Hours[day])Add(row,parentPage);
-        Add("Back to forecast",parentPage);Render();
+        lastWeather=WeatherSummary(rows);
+        UpdateHomeWeather();
     }
     void Watchlist(){
         Begin("Stock watchlist","Each saved symbol gets a Home widget. Choose one to open or remove.");

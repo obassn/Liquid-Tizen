@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="640" viewBox="0 0 1920 640">
+<defs><radialGradient id="c"><stop stop-color="#1a2e47" stop-opacity=".69"/><stop offset=".56" stop-color="#1a2e47" stop-opacity=".35"/><stop offset="1" stop-color="#1a2e47" stop-opacity="0"/></radialGradient></defs>
+<ellipse cx="248" cy="63" rx="220" ry="97" fill="url(#c)"/>
+<ellipse cx="11" cy="115" rx="368" ry="103" fill="url(#c)"/>
+<ellipse cx="433" cy="117" rx="239" ry="88" fill="url(#c)"/>
+<ellipse cx="477" cy="164" rx="340" ry="142" fill="url(#c)"/>
+<ellipse cx="434" cy="116" rx="344" ry="114" fill="url(#c)"/>
+<ellipse cx="102" cy="68" rx="345" ry="116" fill="url(#c)"/>
+<ellipse cx="256" cy="171" rx="298" ry="131" fill="url(#c)"/>
+<ellipse cx="287" cy="163" rx="328" ry="130" fill="url(#c)"/>
+<ellipse cx="-54" cy="66" rx="343" ry="109" fill="url(#c)"/>
+<ellipse cx="932" cy="354" rx="294" ry="119" fill="url(#c)"/>
+<ellipse cx="530" cy="341" rx="185" ry="115" fill="url(#c)"/>
+<ellipse cx="865" cy="301" rx="222" ry="104" fill="url(#c)"/>
+<ellipse cx="631" cy="302" rx="276" ry="148" fill="url(#c)"/>
+<ellipse cx="615" cy="272" rx="320" ry="113" fill="url(#c)"/>
+<ellipse cx="887" cy="315" rx="252" ry="121" fill="url(#c)"/>
+<ellipse cx="501" cy="359" rx="346" ry="125" fill="url(#c)"/>
+<ellipse cx="851" cy="273" rx="224" ry="136" fill="url(#c)"/>
+<ellipse cx="801" cy="276" rx="289" ry="78" fill="url(#c)"/>
+<ellipse cx="1450" cy="194" rx="322" ry="75" fill="url(#c)"/>
+<ellipse cx="1689" cy="205" rx="163" ry="152" fill="url(#c)"/>
+<ellipse cx="1644" cy="242" rx="289" ry="134" fill="url(#c)"/>
+<ellipse cx="1524" cy="211" rx="303" ry="163" fill="url(#c)"/>
+<ellipse cx="1689" cy="296" rx="193" ry="155" fill="url(#c)"/>
+<ellipse cx="1608" cy="263" rx="190" ry="125" fill="url(#c)"/>
+<ellipse cx="1670" cy="193" rx="184" ry="141" fill="url(#c)"/>
+<ellipse cx="1754" cy="279" rx="347" ry="84" fill="url(#c)"/>
+<ellipse cx="1771" cy="216" rx="255" ry="99" fill="url(#c)"/>
+<ellipse cx="1995" cy="106" rx="220" ry="128" fill="url(#c)"/>
+<ellipse cx="1695" cy="102" rx="170" ry="158" fill="url(#c)"/>
+<ellipse cx="1912" cy="129" rx="291" ry="159" fill="url(#c)"/>
+<ellipse cx="1648" cy="136" rx="349" ry="158" fill="url(#c)"/>
+<ellipse cx="2054" cy="30" rx="275" ry="143" fill="url(#c)"/>
+<ellipse cx="1776" cy="76" rx="184" ry="154" fill="url(#c)"/>
+<ellipse cx="1852" cy="96" rx="249" ry="167" fill="url(#c)"/>
+<ellipse cx="2051" cy="90" rx="252" ry="132" fill="url(#c)"/>
+<ellipse cx="1863" cy="25" rx="238" ry="96" fill="url(#c)"/>
+<ellipse cx="863" cy="498" rx="231" ry="151" fill="url(#c)"/>
+<ellipse cx="1028" cy="502" rx="167" ry="157" fill="url(#c)"/>
+<ellipse cx="881" cy="470" rx="307" ry="99" fill="url(#c)"/>
+<ellipse cx="1242" cy="488" rx="173" ry="128" fill="url(#c)"/>
+<ellipse cx="956" cy="476" rx="268" ry="120" fill="url(#c)"/>
+<ellipse cx="1255" cy="455" rx="366" ry="132" fill="url(#c)"/>
+<ellipse cx="803" cy="423" rx="245" ry="155" fill="url(#c)"/>
+<ellipse cx="872" cy="462" rx="247" ry="105" fill="url(#c)"/>
+<ellipse cx="997" cy="427" rx="333" ry="126" fill="url(#c)"/>
+
+</svg>

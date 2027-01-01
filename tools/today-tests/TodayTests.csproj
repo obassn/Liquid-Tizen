@@ -11,6 +11,7 @@
     <Compile Include="../../native/launcher/DockEditor.cs" Link="DockEditor.cs" />
     <Compile Include="../../native/launcher/MarketData.cs" Link="MarketData.cs" />
     <Compile Include="../../native/launcher/Markets.cs" Link="Markets.cs" />
+    <Compile Include="../../native/launcher/WeatherData.cs" Link="WeatherData.cs" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
   </ItemGroup>
 </Project>

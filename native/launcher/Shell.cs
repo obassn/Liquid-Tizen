@@ -64,7 +64,7 @@ sealed partial class NativeHome
         editSheet?.Hide();settingsLayer?.Hide();
         parentPage=null;
         if(grid!=null)grid.Hide();
-        HideMarket();
+        HideMarket();HideWeather();
         if(gridMode)foreach(var row in labels)row.Show();
         gridMode=false;
         count.Text="";rowFocus.Hide();
@@ -168,16 +168,21 @@ sealed partial class NativeHome
     async void UpdateWidget(){
         var city=prefs.city;
         var ticker=prefs.ticker;
-        var loadWeather=widgetIndex==0&&!string.IsNullOrEmpty(city)&&(weatherCity!=city||DateTime.Now>=weatherExpiry);
+        var model=prefs.weatherModel;
+        var loadWeather=(widgetIndex==0||prefs.showWeather||prefs.live>0)&&!string.IsNullOrEmpty(city)&&(weatherCity!=city||DateTime.Now>=weatherExpiry);
         var loadPrice=widgetIndex==1&&(marketSymbol!=ticker||DateTime.Now>=marketExpiry);
+        if(loadPrice)loadWeather=false;
         if(!loadWeather&&!loadPrice)return;
         widgetBusy=true;
         var token=new System.Threading.CancellationTokenSource();
         widgetCancel=token;
         try{
             if(loadWeather){
-                var data=await Task.Run(()=>TodayData.Weather(city,token.Token),token.Token).ConfigureAwait(false);
-                jobs.Enqueue(()=>{if(!token.IsCancellationRequested&&prefs.city==city){CacheWeather(city,data);if(page=="")ShowWidget();}});
+                var data=await Task.Run(()=>TodayData.Weather(city,token.Token,model),token.Token).ConfigureAwait(false);
+                jobs.Enqueue(()=>{if(!token.IsCancellationRequested&&prefs.city==city&&model==prefs.weatherModel){
+                    CacheWeather(city,data);
+                    if(page==""){ApplySky();if(widgetIndex==0)ShowWidget();else checkWidget=DateTime.Now;}
+                }});
             }else{
                 var data=await Task.Run(()=>TodayData.Market(ticker,token.Token),token.Token).ConfigureAwait(false);
                 jobs.Enqueue(()=>{if(!token.IsCancellationRequested&&prefs.ticker==ticker&&data.Count>0){CacheMarket(ticker,data);if(page=="")ShowWidget();}});

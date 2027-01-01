@@ -19,7 +19,8 @@ sealed partial class NativeHome : NUIApplication
     class Preferences {
         public List<string> watch=new List<string>();
         public string city="", ticker="^GSPC", region="DE";
-        public bool reduceMotion, use12Hour;
+        public bool reduceMotion, use12Hour, fahrenheit,showWeather=true;
+        public int weatherModel,theme,live=1;
         public int widgetSeconds=30, homeLight=100, sleepMinutes=30;
         public bool showNews=true;
         public int newsIndex, console;
@@ -71,6 +72,7 @@ sealed partial class NativeHome : NUIApplication
         prefs.watch=(prefs.watch??new List<string>()).Where(TodayData.ValidSymbol).Distinct().Take(15).ToList();
         if(!prefs.watch.Contains(prefs.ticker))prefs.watch.Insert(0,prefs.ticker);
         prefs.watch=prefs.watch.Take(15).ToList();
+        if(prefs.weatherModel<0||prefs.weatherModel>=TodayData.ModelNames.Length)prefs.weatherModel=0;
         var window=Window.Instance;
         scale=Math.Min(window.Size.Width/1920f,window.Size.Height/1080f);
         root=new View{Size=new Tizen.NUI.Size(1920*scale,1080*scale,0),BackgroundColor=glass};
@@ -83,12 +85,13 @@ sealed partial class NativeHome : NUIApplication
         }
         background[0].ResourceUrl=Path.Combine(assets,"default.jpg");
         Place(root,new View{BackgroundColor=new Color(.02f,.04f,.12f,.29f)},0,0,1920,1080);
+        InitSky();
         greeting=Text(root,"",96,55,21,650);
         clock=Text(root,"",90,92,104,550);
         date=Text(root,"",96,221,31,680);
-        CreateShell();
+        CreateHomeWeather();CreateShell();
         InitCenter();
-        LoadLibrary();LoadInbox();photos=PhotoImport.Load(folder);ShowPhoto();Rebuild();Tick();
+        ApplySky();LoadLibrary();LoadInbox();photos=PhotoImport.Load(folder);ShowPhoto();Rebuild();Tick();
         window.KeyEvent+=Key;
         pulse=new Timer(100);pulse.Tick+=(s,e)=>{Tick();return !done;};pulse.Start();
         Discover();
@@ -99,6 +102,7 @@ sealed partial class NativeHome : NUIApplication
         var now=DateTime.Now;
         CenterTick();MarketTick();
         if(lastMinute!=now.Minute){
+            if(page=="")ApplySky();
             lastMinute=now.Minute;clock.Text=now.ToString(prefs.use12Hour?"h:mm tt":"HH:mm");date.Text=now.ToString("dddd, d MMMM");
             greeting.Text=now.Hour<12?"G O O D   M O R N I N G":now.Hour<18?"G O O D   A F T E R N O O N":"G O O D   E V E N I N G";
         }
@@ -211,7 +215,7 @@ sealed partial class NativeHome : NUIApplication
         if(panel==null)return;
         if(page=="Control Center"||(page=="Edit Home"&&moving))Save();
         SpotifyPause();CloseArticle();center?.Hide();StopPhone();widgetFocus=false;ResetPanel();ShowWidget();
-        version++;page="";top=-1;completing=null;input="";cancel?.Cancel();panel.Hide();Paint(false);PaintNews();
+        version++;page="";top=-1;completing=null;input="";cancel?.Cancel();panel.Hide();Paint(false);PaintNews();UpdateHomeWeather();ApplySky();
     }
     void Menu(int n,int at=0){
         if(n==6){Watch();return;}
@@ -238,7 +242,7 @@ sealed partial class NativeHome : NUIApplication
         var key=args.Key.KeyPressedName;
         bool ok=key=="Return"||key=="Enter"||key=="KP_Enter"||key=="Select";
         if(key=="XF86Home"||key=="Home"){Home();return;}
-        if(ArticleKey(key,ok))return;
+        if(WeatherKey(key,ok)||ArticleKey(key,ok))return;
         if(key=="Back"||key=="XF86Back"||key=="Escape"){if(ReturnPanel())return;if(page=="")Exit();else Home();return;}
         int dx=key=="Right"?1:key=="Left"?-1:0;
         if(completing!=null){Type(key,dx,ok);return;}
@@ -260,7 +264,7 @@ sealed partial class NativeHome : NUIApplication
         Paint(dx!=0);
     }
     protected override void OnAppControlReceived(App.AppControlReceivedEventArgs e){base.OnAppControlReceived(e);Home();}
-    protected override void OnPause(){HideMarket();if(page=="Edit Home"&&moving)Save();articleLoad?.Cancel();SpotifyPause();SuspendCenter();PauseNews();pendingInbox?.Cancel();widgetCancel?.Cancel();cancel?.Cancel();StopPhone();paused=true;pulse?.Stop();base.OnPause();}
+    protected override void OnPause(){StopSky();HideMarket();if(page=="Edit Home"&&moving)Save();articleLoad?.Cancel();SpotifyPause();SuspendCenter();PauseNews();pendingInbox?.Cancel();widgetCancel?.Cancel();cancel?.Cancel();StopPhone();paused=true;pulse?.Stop();base.OnPause();}
     protected override void OnResume(){base.OnResume();nextInbox=DateTime.MinValue;paused=false;pulse?.Start();Home();}
-    protected override void OnTerminate(){HideMarket();articleLoad?.Cancel();SpotifyStop();SuspendCenter();PauseNews();pendingInbox?.Cancel();widgetCancel?.Cancel();StopPhone();done=true;cancel?.Cancel();pulse?.Stop();pulse?.Dispose();motion?.Dispose();fade?.Dispose();base.OnTerminate();}
+    protected override void OnTerminate(){StopSky();HideMarket();articleLoad?.Cancel();SpotifyStop();SuspendCenter();PauseNews();pendingInbox?.Cancel();widgetCancel?.Cancel();StopPhone();done=true;cancel?.Cancel();pulse?.Stop();pulse?.Dispose();motion?.Dispose();fade?.Dispose();base.OnTerminate();}
 }

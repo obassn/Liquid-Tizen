@@ -16,9 +16,10 @@ class TodayTests
             'hourly':{'time':['2026-03-01T04:00','2026-03-02T05:00'],'temperature_2m':[10,2],'weather_code':[0,73],'is_day':[0,1],'precipitation_probability':[0,30]},
             'daily':{'time':['2026-03-01','2026-03-02'],'weather_code':[61,71],
               'temperature_2m_min':[3,1],'temperature_2m_max':[6,5],'precipitation_probability_max':[87,null]}}");
-        Check(weather.Count==3 && weather[0].Contains("Clear") && weather[1].Contains("87%") &&
-            weather[1].Contains("Rain") && weather[2].Contains("Snow") && !weather[2].Contains("%"));
-        Check(weather.Hours.Count==2 && weather.Hours[0][0].Contains("Clear") && weather.Hours[1][0].Contains("05:00") && weather.Hours[1][0].Contains("30%"));
+        Check(weather.Days.Count==2 && weather.Now.Description=="Clear" && weather.Days[0].Precipitation==87 &&
+            weather.Days[0].Description=="Rain" && weather.Days[1].Precipitation==null);
+        Check(weather.Days[0].Hours[0].Time.Hour==4 && weather.Days[1].Hours[0].Description=="Snow" && weather.Days[1].Hours[0].Precipitation==30);
+        WeatherTests.Run();
         var now=DateTimeOffset.Parse("2026-03-08T11:00:00Z");
         var rss=TodayData.Headlines(@"<rss><channel>
             <item><title>Fresh &amp; local</title><pubDate>Sun, 08 Mar 2026 10:00:00 GMT</pubDate>
