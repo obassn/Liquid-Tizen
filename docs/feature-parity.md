@@ -2,7 +2,7 @@
 
 Setup 1.3.0 offers automatic web variant selection and a web-only override. Model year and browser engine are estimates. Check reported firmware, signing and runtime on the exact TV. Missing capabilities stay unknown. A successful benchmark does not qualify an entire model family for automatic native installation.
 
-| Feature | Web 1.9.0 | Native Lab 0.3.0 | Test boundary |
+| Feature | Web 1.9.0 | Native Lab 0.4.0 | Test boundary |
 |---|---|---|---|
 | Apps, dock, remote focus | Full launcher | Live dock editing, hide, pin, reset and 18-tile paged grid | Headless key tests. [Earlier benchmark](native.md) covers isolated apps |
 | HDMI, Home and volume | Samsung APIs and configured Home mapping | TV viewer request, resume and media volume | Native switching, return and TV-wide volume need hardware tests |
@@ -11,16 +11,20 @@ Setup 1.3.0 offers automatic web variant selection and a web-only override. Mode
 | SmartThings | Personal token or private OAuth | Personal token or private OAuth, switch and supported level controls | Mock status, commands and renewal |
 | Google Nest | Thermostat readings and supported fan timer | Thermostat readings | Simulated responses only |
 | Home Assistant | Hub OAuth or long-lived token | Hub long-lived token, switch and light levels | Hub required |
-| Weather, news, stocks | Widgets and detail pages | Rotating widgets, hourly forecasts, single-source ticker, source selection and article reader and monthly stock charts | Host parser tests |
+| Weather, news, stocks | Widgets and detail pages | Rotating widgets, hourly forecasts, single-source ticker, source selection and article reader and interactive stock charts | Host parser tests |
+| Markets | Search, watchlist, news and charts | Up to 15 symbols, 11 ranges, four session filters and a scrollable article reader | Live Windows data tests, simulated remote navigation. TV rendering pending |
 | Where to Watch | Search and provider launches | Title and region search with provider links | Parser fixtures only, deep links vary by provider |
 | Control Center | Volume, brightness and timer | Sliders, sleep timer, inputs and shortcuts | No physical volume, brightness or power-off tests in this preview |
 | Spotify | Connected playback controls | Spotify Connect remote with PKCE | Simulated OAuth, refresh, control and disconnect |
 | Settings | Glass category layout | Two panes, ten categories, About with version and IP | Visual comparison on TV pending |
-| Themes, migration and market detail | Web themes and intraday charts | No animated theme parity, shared preferences or detailed intraday charts yet | Keep the web app installed |
+| Themes and migration | Web themes and preferences | No animated theme parity or shared preferences yet | Keep the web app installed |
 | Preferences, TV credentials | Web app storage | Separate private data, secure storage when available | No cross-app migration |
 
-## Using Native Lab 0.3.0
+## Using Native Lab 0.4.0
 
+- In **Settings → Widgets → Stock watchlist**, search by company or symbol. Opening a result with available prices adds it to the rotating widgets. Choose a saved symbol to open or remove it. One symbol stays on the list.
+- On a market widget, press OK to open the chart. Left and right change intervals from one minute to one year. Down switches between all hours, pre-market, regular trading and after-hours when the provider supplies session information. OK inspects individual bars. Up enters headlines, OK reads an article and Back returns to the chart. Prices may be delayed. The chart samples at most 110 columns while inspection retains individual bars.
+- Run `dotnet run --project tools/today-tests` for offline tests. Set `CLEANHOME_MARKET_SMOKE=1` to also query the public Yahoo Finance endpoints for company search, intraday and historical index data and news. Live requests depend on provider availability and may be rate limited.
 - Choose **Edit Home** and move left or right to select an app. Press OK on **Move app**, move the tile and press OK again. Removing a tile only hides it from Home. Restore the original order in **Settings → Apps & dock**.
 - In **Smart home**, press OK to switch a supported device. Use left or right on a percentage and OK to apply the new level. The launcher checks the returned device state.
 - **Control Center** tries the display API when one adjustable display is reported. **Home brightness** only dims the launcher. For the sleep timer, confirm the correct powered-on SmartThings TV. The timer cancels if the launcher pauses. The TV identity is checked again before sending a power-off command. Acceptance does not confirm shutdown.

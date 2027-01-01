@@ -11,10 +11,10 @@ using File = System.IO.File;
 sealed partial class NativeHome
 {
     TextLabel greeting,count,widgetName,widgetHint;
-    View rowFocus,grid,trend;
+    View rowFocus,grid;
     readonly List<ImageView> gridIcons=new List<ImageView>();
     readonly List<TextLabel> gridNames=new List<TextLabel>();
-    readonly List<View> gridCells=new List<View>(),bars=new List<View>();
+    readonly List<View> gridCells=new List<View>();
     int gridIndex,gridPage=-1,selectedCell=-1,widgetIndex;
     bool gridMode,editGrid,widgetFocus;
     DateTime changeWidget=DateTime.MinValue;
@@ -64,7 +64,7 @@ sealed partial class NativeHome
         editSheet?.Hide();settingsLayer?.Hide();
         parentPage=null;
         if(grid!=null)grid.Hide();
-        if(trend!=null)trend.Hide();
+        HideMarket();
         if(gridMode)foreach(var row in labels)row.Show();
         gridMode=false;
         count.Text="";rowFocus.Hide();
@@ -140,10 +140,11 @@ sealed partial class NativeHome
             if(!widgetBusy)UpdateWidget();
         }
         if(changeWidget!=DateTime.MinValue && (widgetFocus||prefs.widgetSeconds==0||now<changeWidget))return;
-        if(changeWidget!=DateTime.MinValue){widgetIndex=(widgetIndex+1)%3;checkWidget=now.AddSeconds(1);}
+        if(changeWidget!=DateTime.MinValue){widgetIndex=TodayData.WidgetStep(widgetIndex,prefs.watch,ref prefs.ticker,1);checkWidget=now.AddSeconds(1);}
         ShowWidget();
     }
     void ShowWidget(){
+        ShowSpark();
         changeWidget=DateTime.Now.AddSeconds(Math.Max(1,prefs.widgetSeconds));
         widgetName.Text=(widgetFocus?"‹    ":"")+new[]{"FORECAST","MARKETS","PHOTOS"}[widgetIndex]+(widgetFocus?"    ›":"");
         widgetName.TextColor=widgetFocus?Color.White:muted;
@@ -157,7 +158,7 @@ sealed partial class NativeHome
         if(ok){
             if(widgetIndex==0){if(string.IsNullOrEmpty(prefs.city))TodaySearch();else TodayWeather();}
             else if(widgetIndex==1)TodayMarket();else Menu(3);
-        }else if(dx!=0){widgetIndex=(widgetIndex+dx+3)%3;checkWidget=DateTime.Now.AddMilliseconds(450);ShowWidget();}
+        }else if(dx!=0){widgetIndex=TodayData.WidgetStep(widgetIndex,prefs.watch,ref prefs.ticker,dx);checkWidget=DateTime.Now.AddMilliseconds(450);ShowWidget();}
         else if(key=="Down"||key=="Up"){widgetFocus=false;top=key=="Up"?0:-1;ShowWidget();Paint(false);}
         return true;
     }
@@ -193,23 +194,4 @@ sealed partial class NativeHome
     }
     System.Threading.CancellationTokenSource widgetCancel;
 
-    void DrawChart(List<double> values){
-        if(values.Count==0)return;
-        if(trend==null)trend=Place(panel,new View(),75,461,1400,320);
-        trend.Show();
-        double min=values.Min(),max=values.Max(),span=Math.Max(.000001,max-min);
-        int n=Math.Min(31,values.Count),step=1360/n;
-        while(bars.Count<n)bars.Add(Place(trend,new View(),0,0,1,1));
-        for(int i=0;i<bars.Count;i++){
-            var bar=bars[i];
-            if(i>=n){bar.Hide();continue;}
-            bar.Show();
-            int j=i+values.Count-n;
-            double v=values[j];
-            float height=(float)(40+235*(v-min)/span);
-            bar.Position=new Position((16+step*i)*scale,(285-height)*scale,0);
-            bar.Size=new Tizen.NUI.Size((step-6)*scale,height*scale,0);
-            bar.BackgroundColor=j==0||v>=values[j-1]?new Color(.44f,.92f,.82f,.92f):new Color(1f,.57f,.68f,.88f);
-        }
-    }
 }

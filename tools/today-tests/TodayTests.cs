@@ -32,7 +32,8 @@ class TodayTests
         try{TodayData.Headlines("<!DOCTYPE rss><rss/>",now);Check(false);}catch(XmlException){}
         var prices=TodayData.Prices(@"{'chart':{'result':[{'meta':{'currency':'USD','gmtoffset':0},
           'timestamp':[10000,96400,182800],'indicators':{'quote':[{'close':[100,null,102]}]}}]}}");
-        Check(prices.Values.Count==2 && prices.Values[0]==100 && prices.Values[1]==102 && prices.Count==2 && prices[0].Contains("+2.00%") && prices[1].Contains("100.00 USD"));
+        Check(prices.Count==2&&prices.Points[0].Close==100&&prices.Points[1].Close==102&&prices.Currency=="USD");
+        MarketTests.Run();NativeHome.CheckMarketKeys();
         Check(WatchData.Provider("Prime Video")=="prime"&&WatchData.Provider("Unknown")=="");
         Console.WriteLine("Passed streaming offers, forecast, RSS, Atom, date filtering, XML safety and stock data checks.");
     }

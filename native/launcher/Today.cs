@@ -21,7 +21,7 @@ sealed partial class NativeHome
         Add(string.IsNullOrWhiteSpace(prefs.city)?"Choose a city":"Change city",TodaySearch);
         Add("News     Choose a source",()=>TodaySources());
         Add("Markets     "+prefs.ticker,TodayMarket);
-        Add("Look up a symbol",TodaySymbol);
+        Add("Stock watchlist     "+prefs.watch.Count,Watchlist);
         Render();
     }
     async void TodayLoad<T>(string title,Func<CancellationToken,Task<T>> load,Action<T> show,Action retry,Action back=null)
@@ -81,10 +81,34 @@ sealed partial class NativeHome
         foreach(string row in forecast.Hours[day])Add(row,parentPage);
         Add("Back to forecast",parentPage);Render();
     }
-    void TodaySymbol()
-    {
-        Enter("Stock or index symbol","ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789^.-=",false,ticker=>{
-            LoadSymbol(ticker);
+    void Watchlist(){
+        Begin("Stock watchlist","Each saved symbol gets a Home widget. Choose one to open or remove.");
+        parentPage=Today;
+        Add("Find a company or symbol",TodaySymbol);
+        foreach(string symbol in prefs.watch){
+            Add(symbol,()=>{
+                Begin(symbol,"Watchlist");parentPage=Watchlist;
+                Add("Open chart",()=>LoadSymbol(symbol));
+                if(prefs.watch.Count>1)Add("Remove from watchlist",()=>{
+                    prefs.watch.Remove(symbol);
+                    if(prefs.ticker==symbol)prefs.ticker=prefs.watch[0];
+                    Save();Watchlist();
+                });
+                Add("Back",Watchlist);Render();
+            });
+        }
+        Add("Done",Home);Render();
+    }
+    void TodaySymbol(){
+        Enter("Company or symbol","ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789^.-= &",false,query=>{
+            query=query.Trim();
+            if(query.Length==0||query.Length>55){TodaySymbol();notice.Text="Enter up to 55 characters.";return;}
+            TodayLoad("Search stocks",ct=>TodayData.SearchStocks(query,ct),matches=>{
+                Begin("Search stocks","Select a result to follow it and open its chart.");parentPage=Watchlist;
+                foreach(var item in matches)Add(item.Id+"     "+item.Name+"     "+item.Exchange,()=>LoadSymbol(item.Id));
+                if(TodayData.ValidSymbol(query)&&!matches.Any(item=>item.Id==query))Add("Try symbol     "+query,()=>LoadSymbol(query));
+                Add("Search again",TodaySymbol);Add("Done",Watchlist);Render();
+            },TodayData.ValidSymbol(query)?(Action)(()=>LoadSymbol(query)):TodaySymbol,Watchlist);
         });
     }
     void TodayMarket(){
@@ -92,29 +116,13 @@ sealed partial class NativeHome
         LoadSymbol(prefs.ticker);
     }
     void LoadSymbol(string ticker){
+        if(!prefs.watch.Contains(ticker)&&prefs.watch.Count>=15){Watchlist();notice.Text="Remove a symbol before adding another.";return;}
         TodayLoad(ticker,ct=>TodayData.Market(ticker,ct),rows=>{
             if(rows.Count==0){Today();notice.Text="No prices available for "+ticker;return;}
-            if(prefs.ticker!=ticker){prefs.ticker=ticker;Save();}
+            if(!prefs.watch.Contains(ticker))prefs.watch.Add(ticker);
+            prefs.ticker=ticker;Save();
             CacheMarket(ticker,rows);ChartPage();
         },TodaySymbol);
-    }
-    void CacheMarket(string ticker,TodayData.Series rows){
-        prices=rows;marketSymbol=ticker;marketExpiry=DateTime.Now.AddMinutes(5);
-        lastPrice=rows.FirstOrDefault()??"No trading data";
-    }
-    void ChartPage(){
-        Begin(marketSymbol,"One month     •     Daily prices     •     Quotes may be delayed");
-        parentPage=Today;
-        Add("Latest     "+lastPrice,MarketHistory);
-        Add("Daily history",MarketHistory);
-        Add("Look up another symbol",TodaySymbol);
-        Render();DrawChart(prices.Values);
-    }
-    void MarketHistory(){
-        Begin(marketSymbol,"Daily prices     •     Newest first");
-        parentPage=ChartPage;
-        foreach(var row in prices)Add(row,ChartPage);
-        Render();
     }
     string NewsGroup(string id){
         if(id.Length==2)return RegionLabel(id);

@@ -17,6 +17,7 @@ sealed partial class NativeHome : NUIApplication
 {
     class Tile { public string Id, Name, Icon; }
     class Preferences {
+        public List<string> watch=new List<string>();
         public string city="", ticker="^GSPC", region="DE";
         public bool reduceMotion, use12Hour;
         public int widgetSeconds=30, homeLight=100, sleepMinutes=30;
@@ -66,6 +67,10 @@ sealed partial class NativeHome : NUIApplication
         folder=App.Application.Current.DirectoryInfo.Data;
         assets=App.Application.Current.DirectoryInfo.Resource;
         try{prefs=JsonConvert.DeserializeObject<Preferences>(File.ReadAllText(Path.Combine(folder,"preferences.json")))??prefs;}catch{}
+        if(!TodayData.ValidSymbol(prefs.ticker))prefs.ticker="^GSPC";
+        prefs.watch=(prefs.watch??new List<string>()).Where(TodayData.ValidSymbol).Distinct().Take(15).ToList();
+        if(!prefs.watch.Contains(prefs.ticker))prefs.watch.Insert(0,prefs.ticker);
+        prefs.watch=prefs.watch.Take(15).ToList();
         var window=Window.Instance;
         scale=Math.Min(window.Size.Width/1920f,window.Size.Height/1080f);
         root=new View{Size=new Tizen.NUI.Size(1920*scale,1080*scale,0),BackgroundColor=glass};
@@ -92,7 +97,7 @@ sealed partial class NativeHome : NUIApplication
         while(jobs.TryDequeue(out var job))job();
         if(paused)return;
         var now=DateTime.Now;
-        CenterTick();
+        CenterTick();MarketTick();
         if(lastMinute!=now.Minute){
             lastMinute=now.Minute;clock.Text=now.ToString(prefs.use12Hour?"h:mm tt":"HH:mm");date.Text=now.ToString("dddd, d MMMM");
             greeting.Text=now.Hour<12?"G O O D   M O R N I N G":now.Hour<18?"G O O D   A F T E R N O O N":"G O O D   E V E N I N G";
@@ -239,7 +244,7 @@ sealed partial class NativeHome : NUIApplication
         if(completing!=null){Type(key,dx,ok);return;}
         if(page=="Settings"){SettingsKey(key,dx,ok);return;}
         if(page=="Control Center"){CenterKey(key,dx,ok);return;}
-        if(SpotifyKey(key,dx)||EditDockKey(key,dx,ok)||DeviceKey(key,dx))return;
+        if(MarketKey(key,dx,ok)||SpotifyKey(key,dx)||EditDockKey(key,dx,ok)||DeviceKey(key,dx))return;
         if(gridMode){GridKey(key,dx,ok);return;}
         if(page!=""){
             if(key=="Down"||key=="Up")Render(line+(key=="Down"?1:-1));
@@ -255,7 +260,7 @@ sealed partial class NativeHome : NUIApplication
         Paint(dx!=0);
     }
     protected override void OnAppControlReceived(App.AppControlReceivedEventArgs e){base.OnAppControlReceived(e);Home();}
-    protected override void OnPause(){if(page=="Edit Home"&&moving)Save();articleLoad?.Cancel();SpotifyPause();SuspendCenter();PauseNews();pendingInbox?.Cancel();widgetCancel?.Cancel();cancel?.Cancel();StopPhone();paused=true;pulse?.Stop();base.OnPause();}
+    protected override void OnPause(){HideMarket();if(page=="Edit Home"&&moving)Save();articleLoad?.Cancel();SpotifyPause();SuspendCenter();PauseNews();pendingInbox?.Cancel();widgetCancel?.Cancel();cancel?.Cancel();StopPhone();paused=true;pulse?.Stop();base.OnPause();}
     protected override void OnResume(){base.OnResume();nextInbox=DateTime.MinValue;paused=false;pulse?.Start();Home();}
-    protected override void OnTerminate(){articleLoad?.Cancel();SpotifyStop();SuspendCenter();PauseNews();pendingInbox?.Cancel();widgetCancel?.Cancel();StopPhone();done=true;cancel?.Cancel();pulse?.Stop();pulse?.Dispose();motion?.Dispose();fade?.Dispose();base.OnTerminate();}
+    protected override void OnTerminate(){HideMarket();articleLoad?.Cancel();SpotifyStop();SuspendCenter();PauseNews();pendingInbox?.Cancel();widgetCancel?.Cancel();StopPhone();done=true;cancel?.Cancel();pulse?.Stop();pulse?.Dispose();motion?.Dispose();fade?.Dispose();base.OnTerminate();}
 }

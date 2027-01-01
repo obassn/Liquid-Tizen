@@ -13,7 +13,7 @@ using System.Xml.Linq;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
-static class TodayData
+static partial class TodayData
 {
     static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
     static readonly HttpClient Http = new HttpClient(new HttpClientHandler { UseCookies=false, AllowAutoRedirect=false })
@@ -52,11 +52,6 @@ static class TodayData
     internal sealed class Week : List<string>
     {
         public readonly List<List<string>> Hours=new List<List<string>>();
-    }
-    internal sealed class Series : List<string>
-    {
-        // Oldest to newest for the chart, while labels are shown most recent first.
-        public readonly List<double> Values=new List<double>();
     }
     public static async Task<Week> Weather(string city,CancellationToken ct)
     {
@@ -136,29 +131,5 @@ static class TodayData
         var stories=Headlines(await Fetch(url,ct).ConfigureAwait(false),DateTimeOffset.UtcNow);
         foreach(var story in stories)story.Feed=url;
         return stories;
-    }
-    public static async Task<Series> Market(string ticker,CancellationToken ct)
-    {
-        if(!Regex.IsMatch(ticker,@"^[A-Z0-9^][A-Z0-9.^=-]{0,21}$"))throw new FormatException();
-        return Prices(await Fetch("https://query1.finance.yahoo.com/v8/finance/chart/"+Uri.EscapeDataString(ticker)+"?interval=1d&range=1mo",ct).ConfigureAwait(false));
-    }
-    public static Series Prices(string raw)
-    {
-        var chart=Parse(raw)["chart"]["result"][0];
-        var closes=(JArray)chart["indicators"]["quote"][0]["close"];
-        var timestamps=(JArray)chart["timestamp"];
-        double offset=(double?)chart["meta"]["gmtoffset"]??0;
-        var result=new Series();
-        double? prior=null;
-        for(int i=0;i<Math.Min(closes.Count,timestamps.Count);i++){
-            double? close=(double?)closes[i];
-            if(!close.HasValue)continue;
-            var date=DateTimeOffset.FromUnixTimeSeconds((long)timestamps[i]).AddSeconds(offset);
-            var pct=prior.HasValue&&prior>0?"      "+(close.Value/prior.Value-1).ToString("+0.00%;-0.00%;0.00%"):"";
-            result.Add(date.ToString("ddd d MMM",Inv)+"      "+close.Value.ToString("N2")+" "+(string)chart["meta"]["currency"]+pct);
-            result.Values.Add(close.Value);prior=close;
-        }
-        result.Reverse();
-        return result;
     }
 }

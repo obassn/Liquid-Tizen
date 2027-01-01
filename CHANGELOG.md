@@ -4,7 +4,7 @@
 
 Includes Clean Home 1.9.0. Update the TV once to enable **Upload to TV** without typing codes or network addresses. For phone uploads leave Setup open and scan the QR code under **Settings → Appearance → Upload from phone**. Use trusted Wi-Fi. Settings now groups Home, devices and general preferences, with separate screens for wallpaper rotation and the screensaver.
 
-Native Lab 0.3.0 remains experimental. It adds two-pane Settings, on-dock editing, a scrollable article reader, Control Center, smart light levels and Spotify Connect controls. Its source includes a paged app grid, rotating widgets, weather, a news ticker, stock charts, streaming search, a shared 132-photo library and direct phone uploads. Setup keeps the web launcher as the default.
+Native Lab 0.4.0 remains experimental. Markets now supports company search, multiple rotating stock widgets, 11 ranges, extended sessions, price inspection and financial headlines. It adds two-pane Settings, on-dock editing, a scrollable article reader, Control Center, smart light levels and Spotify Connect controls. Its source includes a paged app grid, rotating widgets, weather, a news ticker, stock charts, streaming search, a shared 132-photo library and direct phone uploads. Setup keeps the web launcher as the default.
 
 ## 1.2.0
 

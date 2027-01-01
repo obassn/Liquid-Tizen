@@ -161,7 +161,8 @@ sealed partial class NativeHome
                 prefs.widgetSeconds=times[(Array.IndexOf(times,prefs.widgetSeconds)+1)%times.Length];
                 changeWidget=DateTime.MinValue;Save();
             },prefs.widgetSeconds==0?"Off":prefs.widgetSeconds+" sec");
-            Option("Stock symbol",TodaySymbol,prefs.ticker);
+            Option("Stock watchlist",Watchlist,prefs.watch.Count+" symbols");
+            Option("Find a company or symbol",TodaySymbol);
             Option("Today",Today);
             break;
         case 5:

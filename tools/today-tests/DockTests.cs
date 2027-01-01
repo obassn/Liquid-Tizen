@@ -7,26 +7,38 @@ using Tizen.NUI.BaseComponents;
 // Run the production key handler against non-rendering stand-ins.
 namespace Tizen.NUI {
     class Position { public Position(float x,float y,float z){} }
-    enum Color { Black, White, Muted }
+    class Color {
+        internal static readonly Color Black=new Color(), White=new Color(), Muted=new Color(), Transparent=new Color();
+        internal Color(params float[] values){}
+    }
+    class Size { public Size(float x,float y,float z){} }
+    enum HorizontalAlignment { End }
 }
 namespace Tizen.NUI.BaseComponents {
-    class View { public Position Position {get;set;} public void Hide(){} public void Show(){} }
-    class TextLabel:View { public string Text {get;set;} public Color TextColor {get;set;} }
+    class View {
+        public bool Shown=true;
+        public Position Position {get;set;}
+        public Size Size {get;set;}
+        public Color BackgroundColor {get;set;}
+        public void Hide(){Shown=false;}
+        public void Show(){Shown=true;}
+    }
+    class TextLabel:View { public HorizontalAlignment HorizontalAlignment {get;set;} public bool MultiLine {get;set;}  public string Text {get;set;} public Color TextColor {get;set;} }
 }
 sealed partial class NativeHome {
     readonly View panel=new View(),root=new View(),focus=new View();
     const float scale=1;
-    const Color muted=Color.Muted;
+    readonly Color muted=Color.Muted;
     int index,line,top,saves,binds;
     bool widgetFocus;
     string page;
     Action parentPage;
-    class Prefs { public List<string> dock=new List<string>(),hiddenApps=new List<string>(); }
+    class Prefs { public string ticker="TEST"; public List<string> dock=new List<string>(),hiddenApps=new List<string>(); }
     readonly Prefs prefs=new Prefs();
     readonly List<(string Id,string Name)> dock=new List<(string,string)>{("","Console"),("a","A"),("b","B")};
-    void Begin(string name,string hint){page=name;}
+    void Begin(string name,string hint){HideMarket();page=name;}
     View Surface(View parent,string id,int x,int y,int w,int h)=>new View();
-    TextLabel Text(View parent,string value,int x,int y,int size,int w,int h)=>new TextLabel();
+    TextLabel Text(View parent,string value,int x,int y,int size,int w,int h,bool center=false)=>new TextLabel();
     void Paint(bool animate){if(top!=-1||widgetFocus)throw new Exception();}
     void Save(){saves++;}
     void BindCard(int i){binds++;}
