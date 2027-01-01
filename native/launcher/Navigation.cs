@@ -26,7 +26,9 @@ sealed partial class NativeHome
         paintedTab=top;
         if(top<0)navHighlight.Hide();else navHighlight.Show();
         for(int i=0;i<tabs.Length;i++){
-            int left=top<0?22+108*i:10+90*i+(i>top?180:0);
+            // Keep each navigation slot fixed. The browser launcher expands only
+            // the selected label and leaves the other icons in place.
+            int left=10+110*i;
             symbols[i].Position=new Position((left+27)*scale,27*scale,0);
             if(i==top){
                 navHighlight.Position=new Position(left*scale,8*scale,0);

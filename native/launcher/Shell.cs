@@ -47,7 +47,7 @@ sealed partial class NativeHome
         focus=Surface(dockBar,"active",0,11,214,166);
         for(int i=0;i<7;i++){
             int left=i==0?7:275+245*(i-1);
-            var card=cards[i]=Place(dockBar,new View{BackgroundColor=new Color(.095f,.14f,.23f,.88f)},left,18,200,152);
+            var card=cards[i]=Surface(dockBar,"dock-card",left,18,200,152);
             icons[i]=Place(card,new ImageView(),i==0?57:24,i==0?12:0,i==0?86:152,i==0?86:152);
             captions[i]=Text(card,"",4,i==0?98:15,24,192,i==0?44:122,true);
         }
@@ -144,6 +144,7 @@ sealed partial class NativeHome
         ShowWidget();
     }
     void ShowWidget(){
+        NormalizeWidget();
         ShowSpark();
         changeWidget=DateTime.Now.AddSeconds(Math.Max(1,prefs.widgetSeconds));
         widgetName.Text=(widgetFocus?"‹    ":"")+new[]{"FORECAST","MARKETS","PHOTOS","WORLD CLOCK","TIMER"}[widgetIndex]+(widgetFocus?"    ›":"");

@@ -18,6 +18,7 @@ sealed partial class NativeHome : NUIApplication
     class Tile { public string Id, Name, Icon; }
     class Preferences {
         public List<string> watch=new List<string>();
+        public List<int> widgetKinds=new List<int>{0,1,2,3,4};
         public string city="", ticker="^GSPC", region="DE";
         public bool reduceMotion, use12Hour, fahrenheit,showWeather=true;
         public int weatherModel,theme,live=1;

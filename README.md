@@ -121,7 +121,7 @@ Setup keeps certificates, choices, imported images and credentials in the local 
 
 ## Native development preview
 
-Native Lab 0.4.0 adds a saved stock watchlist, session charts, an interactive price cursor and market news. The preview includes two-pane Settings, direct dock editing, a scrollable news reader and Control Center. It also adds adjustable smart lights and Spotify Connect controls. The [feature comparison and setup notes](docs/feature-parity.md) explain the supported controls, account requirements and remaining TV tests.
+Native Lab 0.8.0 adds configurable widgets, fixed navigation slots and translucent dock cards on top of the weather, markets, news, Control Center and wallpaper work. The [feature comparison and setup notes](docs/feature-parity.md) explain the supported controls, account requirements and remaining TV tests.
 
 Setup checks the TV’s reported capabilities and keeps the compatible web launcher selected. The separate [C# NUI prototype and test matrix](docs/feature-parity.md) and [benchmark](docs/native.md) are for developers. The prototype has its own settings and does not replace your Home mapping.
 

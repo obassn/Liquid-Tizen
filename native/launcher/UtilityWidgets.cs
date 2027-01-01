@@ -12,15 +12,36 @@ sealed partial class NativeHome
     DateTime timerEnd=DateTime.MinValue;
     TimeSpan timerLeft=TimeSpan.FromMinutes(10);
     bool timerRunning;
+    int NormalizeWidget()
+    {
+        var kinds=(prefs.widgetKinds??new System.Collections.Generic.List<int>())
+            .Distinct().Where(k=>k>=0&&k<5).ToList();
+        if(kinds.Count==0){kinds.Add(0);prefs.widgetKinds=kinds;}
+        if(kinds.Contains(widgetIndex))return widgetIndex;
+        widgetIndex=kinds[0];
+        return widgetIndex;
+    }
     int NextWidget(int dx){
         // Keep stock symbols together between forecast and photos.
-        int count=prefs.watch.Count,total=count+4;
-        int pos=widgetIndex==0?0:widgetIndex==1?1+Math.Max(0,prefs.watch.IndexOf(prefs.ticker)):
-            widgetIndex==2?count+1:widgetIndex==3?count+2:count+3;
+        var kinds=(prefs.widgetKinds??new System.Collections.Generic.List<int>()).Distinct().Where(k=>k>=0&&k<5).ToList();
+        if(kinds.Count==0){kinds.Add(0);prefs.widgetKinds=kinds;}
+        int count=prefs.watch.Count,total=kinds.Sum(k=>k==1?Math.Max(1,count):1);
+        int pos=0;
+        foreach(var kind in kinds){
+            if(kind==1){if(widgetIndex==1)pos+=1+Math.Max(0,prefs.watch.IndexOf(prefs.ticker));else pos+=count;}
+            else {if(widgetIndex==kind)break;pos++;}
+        }
         pos=(pos+dx+total)%total;
-        if(pos==0)return 0;
-        if(pos<=count){prefs.ticker=prefs.watch[pos-1];return 1;}
-        return pos==count+1?2:pos==count+2?3:4;
+        int cursor=0;
+        foreach(var kind in kinds){
+            int width=kind==1?Math.Max(1,count):1;
+            if(pos<cursor+width){
+                if(kind==1&&count>0){prefs.ticker=prefs.watch[pos-cursor];return 1;}
+                return kind;
+            }
+            cursor+=width;
+        }
+        return kinds[0];
     }
     string TimerLabel(){
         var left=timerRunning?timerEnd-DateTime.UtcNow:timerLeft;

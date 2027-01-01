@@ -21,7 +21,7 @@ try {
     dotnet build CleanNative.csproj -c Release @options
     if ($LASTEXITCODE) {throw "NUI compilation failed"}
     $output=(New-Item -Type Directory -Force -Path "$base/signed").FullName
-    $file="ClnNui0001-0.7.0.tpk"
+    $file="ClnNui0001-0.8.0.tpk"
     $source=(Resolve-Path "$base/Release/tizen50/$file").Path
     & $Tizen package -t tpk -s $Profile -o $output -- $source
     if ($LASTEXITCODE) {throw "Check the Tizen security profile and certificate validity"}

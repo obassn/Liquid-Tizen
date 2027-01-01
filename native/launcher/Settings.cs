@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using Tizen.NUI;
 using Tizen.NUI.BaseComponents;
@@ -177,6 +178,7 @@ sealed partial class NativeHome
             },prefs.widgetSeconds==0?"Off":prefs.widgetSeconds+" sec");
             Option("Stock watchlist",Watchlist,prefs.watch.Count+" symbols");
             Option("Find a company or symbol",TodaySymbol);
+            Option("Visible widgets",WidgetEditor,string.Join(" · ",prefs.widgetKinds.Select(WidgetName)));
             Option("Today",Today);
             break;
         case 5:
