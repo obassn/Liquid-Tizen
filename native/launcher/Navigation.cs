@@ -26,9 +26,8 @@ sealed partial class NativeHome
         paintedTab=top;
         if(top<0)navHighlight.Hide();else navHighlight.Show();
         for(int i=0;i<tabs.Length;i++){
-            // Keep each navigation slot fixed. The browser launcher expands only
-            // the selected label and leaves the other icons in place.
-            int left=10+110*i;
+            // The outer bar stays fixed. Reserve space inside it for the expanded label.
+            int left=HomeLayout.Tab(top,i);
             symbols[i].Position=new Position((left+27)*scale,27*scale,0);
             if(i==top){
                 navHighlight.Position=new Position(left*scale,8*scale,0);
@@ -41,8 +40,8 @@ sealed partial class NativeHome
             case 0:Library();break;
             case 1:Watch();break;
             case 2:if(string.IsNullOrEmpty(prefs.city))TodaySearch();else TodayWeather();break;
-            case 3:TodaySources();break;
-            case 4:Today();break;
+            case 3:OpenNews();break;
+            case 4:FocusWidget();break;
             case 5:Menu(1);break;
             case 6:Devices();break;
             case 7:EditDock();break;

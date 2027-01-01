@@ -17,8 +17,10 @@ static class MarketTests {
         var watch=stocks.Select(item=>item.Id).ToList();
         string ticker="A";
         int pos=0;
-        foreach(int next in new[]{1,1,2,0}){pos=TodayData.WidgetStep(pos,watch,ref ticker,1);Check(pos==next);}
-        Check(ticker=="^C"&&TodayData.WidgetStep(2,watch,ref ticker,-1)==1&&ticker=="^C");
+        foreach(int next in new[]{1,1,2,0}){pos=HomeLayout.Step(pos,new[]{0,1,2},watch,ref ticker,1);Check(pos==next);}
+        Check(ticker=="^C"&&HomeLayout.Step(2,new[]{0,1,2},watch,ref ticker,-1)==1&&ticker=="^C");
+        Check(HomeLayout.Step(1,new[]{1,4},watch,ref ticker,1)==4);
+        Check(HomeLayout.Step(4,new[]{1,4},watch,ref ticker,1)==1&&ticker=="A");
         var regular=series.Bars(1,2);
         Check(regular.Count==2&&regular[0].Open==9&&regular[0].Close==12&&regular[0].Volume==16);
         Check(regular[0].Low==8&&regular[0].High==14&&regular[1].Time==100360);

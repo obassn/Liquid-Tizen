@@ -44,7 +44,7 @@ sealed partial class NativeHome
             }
         }else{
             if(prefs.theme==0)themeTint.Hide();
-            else {themeTint.BackgroundImage=Asset(prefs.theme==1?"tint-Aurora":"tint-Sunset");themeTint.Show();}
+            else {themeTint.BackgroundImage=Asset(prefs.theme==1?"tint-Aurora":prefs.theme==3?"tint-Night":"tint-Sunset");themeTint.Show();}
             if(prefs.live==0){homeTint.Hide();homeHaze.Hide();return;}
             homeTint.BackgroundImage=Asset("tint-"+phase);homeTint.Show();
             if(effect=="cloud"||effect=="rain"||effect=="storm"||effect=="mist")homeHaze.Show();else homeHaze.Hide();

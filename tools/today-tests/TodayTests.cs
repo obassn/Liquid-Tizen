@@ -8,6 +8,26 @@ class TodayTests
     static void Check(bool ok){if(!ok)throw new Exception("Unexpected data result.");}
     static void Main(){
         CultureInfo.CurrentCulture=CultureInfo.InvariantCulture;
+        for(int count=1;count<=10;count++){
+            int size=HomeLayout.CardSize(count);
+            Check(HomeLayout.Left(count,0)>=24&&HomeLayout.Left(count,count-1)+size<=1736-24);
+            for(int i=1;i<count;i++)Check(HomeLayout.Left(count,i)-HomeLayout.Left(count,i-1)>=size+24);
+        }
+        for(int active=0;active<9;active++){
+            int end=0;
+            for(int i=0;i<9;i++){
+                int x=HomeLayout.Tab(active,i);
+                Check(x>=end);end=x+(active==i?270:90);
+            }
+            Check(end<=1010);
+        }
+        var a=new TodayData.Story{Title="First",Link="https://example.com/a"};
+        var b=new TodayData.Story{Title="Second"};
+        var c=new TodayData.Story{Title="Third"};
+        var merged=NewsFeed.Merge(new[]{new System.Collections.Generic.List<TodayData.Story>{a,c},
+            new System.Collections.Generic.List<TodayData.Story>{b,a,new TodayData.Story{Title="FIRST"}}});
+        Check(merged.Count==3&&merged[0]==a&&merged[1]==b&&merged[2]==c);
+        Console.WriteLine("Passed dock dimensions, navigation bounds and interleaved news deduplication.");
         NativeHome.CheckEditor();
         WatchTests.CheckCatalogue();
         ArticleTests.CheckReader();

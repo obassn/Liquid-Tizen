@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1480" height="188" viewBox="0 0 1480 188">
+<svg preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg" width="1480" height="188" viewBox="0 0 1480 188">
   <defs>
     <linearGradient id="tint" x1="0%" y1="0%" x2="95%" y2="100%">
       <stop stop-color="#304865" offset="0"/><stop stop-color="#10152d" offset="1"/>

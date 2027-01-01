@@ -34,7 +34,7 @@ sealed partial class NativeHome
             moving?"Move with left and right. OK finishes.":"Use left and right to select an app.";
         editRows[0].Text=moving?"‹    Position "+index+" of "+(dock.Count-1)+"    ›":"Move app";
         editRows[1].Text="Remove from Home";
-        editRows[2].Text="Pin another app";
+        editRows[2].Text="Add or remove apps";
         editRows[3].Text="Done";
         editFocus.Position=new Position(34*scale,(152+84*line)*scale,0);
         for(int i=0;i<editRows.Length;i++)
@@ -58,7 +58,7 @@ sealed partial class NativeHome
             if(line==0){moving=!moving;if(!moving)Save();}
             else if(line==1&&index>0){
                 string id=dock[index].Id;
-                prefs.dock=dock.Skip(1).Where(t=>t.Id!=id).Select(t=>t.Id).ToList();
+                prefs.manualDock=true;prefs.dock=dock.Skip(1).Where(t=>t.Id!=id).Select(t=>t.Id).ToList();
                 if(!prefs.hiddenApps.Contains(id))prefs.hiddenApps.Add(id);
                 Save();Rebuild();line=index==0?2:0;
             }else if(line==2){OpenGrid(true);parentPage=EditDock;return true;}

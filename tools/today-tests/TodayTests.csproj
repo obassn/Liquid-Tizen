@@ -12,6 +12,8 @@
     <Compile Include="../../native/launcher/MarketData.cs" Link="MarketData.cs" />
     <Compile Include="../../native/launcher/Markets.cs" Link="Markets.cs" />
     <Compile Include="../../native/launcher/WeatherData.cs" Link="WeatherData.cs" />
+    <Compile Include="../../native/launcher/HomeLayout.cs" Link="HomeLayout.cs" />
+    <Compile Include="../../native/launcher/NewsFeed.cs" Link="NewsFeed.cs" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
   </ItemGroup>
 </Project>

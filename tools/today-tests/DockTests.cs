@@ -33,7 +33,7 @@ sealed partial class NativeHome {
     bool widgetFocus;
     string page;
     Action parentPage;
-    class Prefs { public string ticker="TEST"; public List<string> dock=new List<string>(),hiddenApps=new List<string>(); }
+    class Prefs { public bool manualDock; public string ticker="TEST"; public List<string> dock=new List<string>(),hiddenApps=new List<string>(); }
     readonly Prefs prefs=new Prefs();
     readonly List<(string Id,string Name)> dock=new List<(string,string)>{("","Console"),("a","A"),("b","B")};
     void Begin(string name,string hint){HideMarket();page=name;}

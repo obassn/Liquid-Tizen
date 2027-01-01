@@ -140,6 +140,8 @@ sealed partial class NativeHome
             break;
         case 1:
             Option("News bar on Home",()=>{prefs.showNews=!prefs.showNews;Save();newsRefresh=DateTime.MinValue;},prefs.showNews?"On":"Off");
+            Option("Scroll speed",()=>{prefs.newsPace=prefs.newsPace==85?122:prefs.newsPace==122?54:85;Save();},prefs.newsPace==122?"Fast":prefs.newsPace==54?"Slow":"Normal");
+            Option("Refresh news",()=>OpenNews(true));
             Option("News sources",()=>TodaySources());
             Option("Today",Today);
             break;
@@ -147,26 +149,25 @@ sealed partial class NativeHome
             Option("Wallpaper",LibraryCategories);
             Option("Upload from phone",PhoneUpload,"QR code");
             Option("Reduce motion",()=>{prefs.reduceMotion=!prefs.reduceMotion;Save();},prefs.reduceMotion?"On":"Off");
-            Option("Theme",()=>{prefs.theme=(prefs.theme+1)%3;Save();},prefs.theme==1?"Aurora":prefs.theme==2?"Sunset":"Clear glass");
+            Option("Theme",()=>{prefs.theme=(prefs.theme+1)%4;Save();},prefs.theme==1?"Aurora":prefs.theme==2?"Sunset · 6 columns":prefs.theme==3?"Midnight":"Clear glass");
             Option("Live theme",()=>{prefs.live=(prefs.live+1)%3;Save();},prefs.live==0?"Off":prefs.live==1||prefs.reduceMotion?"Smooth":"Full");
+            Option("Screensaver",SaverSettings,SaverLabel());
             note=prefs.reduceMotion?"Reduce motion pauses animated effects.":"Smooth follows sunrise and weather. Full adds moving clouds and precipitation.";
-            if(photos.Length>0)Option("My photos",()=>{prefs.backdrop="";prefs.photo++;ShowPhoto();Save();Home();},photos.Length+" photos");
             Option("Wallpaper rotation",()=>{
                 int[] values={0,1,5,15,30,60,180,360,720,1440};
                 prefs.wallMinutes=values[(Array.IndexOf(values,prefs.wallMinutes)+1)%values.Length];
                 ShowPhoto();Save();
             },prefs.wallMinutes==0?"Off":prefs.wallMinutes+" min");
             Option("Rotation collection",RotationSettings,prefs.rotation??"Favorites");
-            Option("Import backgrounds",()=>Enter("PC address and port","0123456789.:",false,address=>
-                Enter("Transfer code","ABCDEFGHIJKLMNOPQRSTUVWXYZ234567",true,code=>Import(address,code))),"Recovery");
+
             break;
         case 3:
             Option("Edit Home",()=>EditDock());
             Option("Pin an app",()=>OpenGrid(true));
             Option("All apps",Library);
             Option("Refresh apps",()=>{Discover();Home();});
-            if(prefs.dock.Count>0||prefs.hiddenApps.Count>0)Option("Restore default dock",()=>{
-                prefs.dock.Clear();prefs.hiddenApps.Clear();Save();Rebuild();Home();
+            if(prefs.manualDock||prefs.dock.Count>0||prefs.hiddenApps.Count>0)Option("Restore default dock",()=>{
+                prefs.manualDock=false;prefs.dock.Clear();prefs.hiddenApps.Clear();Save();Rebuild();Home();
             });
             note="Choose which apps appear on Home or scan for newly installed apps.";
             break;
@@ -200,6 +201,8 @@ sealed partial class NativeHome
             Option("Smart home",()=>Devices());
             Option("Connect smart home",Connect);
             Option("Spotify",SpotifyMenu);
+            Option("Import backgrounds",()=>Enter("PC address and port","0123456789.:",false,address=>
+                Enter("Transfer code","ABCDEFGHIJKLMNOPQRSTUVWXYZ234567",true,code=>Import(address,code))),"Recovery");
             Option("Samsung TV settings",()=>Launch("com.samsung.tv.coba.setting"));
             note="IP address     "+LocalAddress();
             break;

@@ -68,14 +68,6 @@ static partial class TodayData
         string url="https://query1.finance.yahoo.com/v1/finance/search?newsCount=0&quotesCount=12&q="+Uri.EscapeDataString(query);
         return Listings(await Fetch(url,ct).ConfigureAwait(false));
     }
-    internal static int WidgetStep(int widget,List<string> watch,ref string ticker,int dx){
-        int total=watch.Count+2;
-        int pos=widget==0?0:widget==2?total-1:Math.Max(0,watch.IndexOf(ticker))+1;
-        int next=(pos+dx+total)%total;
-        if(next==0)return 0;
-        if(next==total-1)return 2;
-        ticker=watch[next-1];return 1;
-    }
     static string Symbol(string ticker){
         if(!ValidSymbol(ticker))throw new FormatException();
         return Uri.EscapeDataString(ticker);

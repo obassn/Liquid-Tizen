@@ -19,7 +19,7 @@ sealed partial class NativeHome
         if(!string.IsNullOrWhiteSpace(prefs.city))
             Add("Weather     "+prefs.city.Split('|')[0],TodayWeather);
         Add(string.IsNullOrWhiteSpace(prefs.city)?"Choose a city":"Change city",TodaySearch);
-        Add("News     Choose a source",()=>TodaySources());
+        Add("News     Latest headlines",()=>OpenNews());
         Add("Markets     "+prefs.ticker,TodayMarket);
         Add("Stock watchlist     "+prefs.watch.Count,Watchlist);
         Render();
@@ -115,62 +115,68 @@ sealed partial class NativeHome
         if(id=="tech")return "Technology";
         return char.ToUpperInvariant(id[0])+id.Substring(1);
     }
-    void TodaySources(int selected=0)
-    {
-        Begin("News","Choose a topic or country. Stories appear in the publisher’s language.");
-        parentPage=Today;
-        try{
-            if(publishers==null)publishers=JArray.Parse(File.ReadAllText(Path.Combine(assets,"news-sources.json")));
-            int saved=Math.Max(0,Math.Min(prefs.newsIndex,publishers.Count-1));
-            Add("Home feed     "+(string)publishers[saved]["name"],()=>ChooseFeed(saved));
-            var groups=publishers.Select(x=>(string)x["group"]).Where(x=>!string.IsNullOrEmpty(x)).Distinct()
-                .OrderBy(x=>x=="world"?0:x==prefs.region?1:x.Length==2?3:2).ThenBy(NewsGroup).ToArray();
-            for(int i=0;i<groups.Length;i++){
-                string group=groups[i];int pos=i+1;
-                var sources=Enumerable.Range(0,publishers.Count).Where(n=>(string)publishers[n]["group"]==group).ToArray();
-                Add(NewsGroup(group)+"     •     "+sources.Length+(sources.Length==1?" publisher":" publishers"),
-                    ()=>SourceList(group,pos,sources));
-            }
-        }catch{subtitle.Text="News sources unavailable.";}
-        Add("Back to Today",Today);Render(selected);
-    }
-    void SourceList(string group,int pos,int[] sources,int selected=0)
-    {
-        Begin(NewsGroup(group),"Choose a publisher for the last 24 hours.");
-        parentPage=()=>TodaySources(pos);
-        for(int i=0;i<sources.Length;i++){
-            int index=sources[i],row=i;
-            var publisher=publishers[index];
-            Add((string)publisher["name"]+"     •     "+((string)publisher["lang"]??"").ToUpperInvariant(),
-                ()=>ChooseFeed(index,()=>SourceList(group,pos,sources,row)));
-        }
-        Add("All topics and countries",parentPage);Render(selected);
-    }
+    HashSet<string> draftNews;
     Action newsBack;
-    void ChooseFeed(int index,Action back=null){
-        newsBack=back??(()=>TodaySources());
-        TodayFeed((string)publishers[index]["name"],(string)publishers[index]["url"],index);
+    void OpenNews(bool refresh=false){
+        if(!ReadCatalogue()){notice.Text="News sources unavailable.";return;}
+        if(!refresh&&newsRows.Count>0&&DateTime.Now<newsRefresh){CombinedNews(2);return;}
+        var urls=NewsUrls();
+        TodayLoad("News",ct=>NewsFeed.Load(urls,ct),rows=>{
+            CacheNews(rows);CombinedNews(rows.Count==0?0:2,rows.Count==0);
+        },()=>OpenNews(true),Home);
     }
-    void TodayFeed(string name,string url,int source)
-    {
-        TodayLoad(name,ct=>TodayData.News(url,ct),rows=>TodayStories(name,source,rows,0),()=>TodayFeed(name,url,source),newsBack);
-    }
-    void TodayStories(string name,int source,List<TodayData.Story> rows,int selected)
-    {
-        Begin(name,rows.Count==0?"No headlines from the last 24 hours.":"Open a headline to read it here.");
-        parentPage=newsBack;
-        Add("Choose a different source",parentPage);
-        Add("Use this publisher on Home",()=>{
-            prefs.showNews=true;prefs.newsIndex=source;Save();
-            currentStory=0;headlines=rows.Select(story=>story.Title).ToArray();
-            newsRefresh=rows.Count==0?DateTime.MinValue:DateTime.Now.AddMinutes(10);Home();
-        });
-        int i=1;
-        foreach(var story in rows){
-            int pos=++i;
+    void CombinedNews(int selected,bool failed=false){
+        Begin("News",failed?(newsRows.Count==0?"No recent headlines. Check your sources or retry.":"Refresh failed. Showing saved headlines."):
+            "Last 24 hours     •     "+prefs.newsIds.Count+" selected");
+        parentPage=Home;
+        Add("Edit news",()=>TodaySources(()=>CombinedNews(0)));
+        Add("Refresh headlines",()=>OpenNews(true));
+        foreach(var story in newsRows){
+            int pos=entries.Count;
+            string publisher=(string)publishers.FirstOrDefault(x=>(string)x["url"]==story.Feed)?["name"]??"News";
             Add(story.Time.LocalDateTime.ToString("HH:mm")+"     "+story.Title,
-                ()=>OpenArticle(name,story,()=>TodayStories(name,source,rows,pos)));
+                ()=>OpenArticle(publisher,story,()=>CombinedNews(pos)));
         }
-        Add("Back to Today",Today);Render(rows.Count>0&&selected==0?2:selected);
+        Render(selected);
+    }
+    void TodaySources(Action back=null){
+        if(!ReadCatalogue()){notice.Text="News sources unavailable.";return;}
+        draftNews=new HashSet<string>(prefs.newsIds);
+        newsBack=back??(()=>Settings(1,3));
+        EditSources(0);
+    }
+    void EditSources(int selected){
+        Begin("Edit news","Choose topics and countries. Save to update News and the Home bar.");
+        parentPage=newsBack;
+        Add("Save changes     •     "+draftNews.Count+" selected",()=>{
+            if(draftNews.Count==0){subtitle.Text="Select at least one publisher.";return;}
+            prefs.newsIds=publishers.Select(x=>(string)x["id"]).Where(draftNews.Contains).ToList();
+            prefs.newsIndex=publishers.IndexOf(publishers.First(x=>(string)x["id"]==prefs.newsIds[0]));
+            Save();newsRows.Clear();headlines=new string[0];newsRefresh=DateTime.MinValue;
+            OpenNews(true);
+        });
+        var groups=publishers.Select(x=>(string)x["group"]).Where(x=>!string.IsNullOrEmpty(x)).Distinct()
+            .OrderBy(x=>x=="world"?0:x==prefs.region?1:x.Length==2?3:2).ThenBy(NewsGroup);
+        foreach(var group in groups){
+            int pos=entries.Count;
+            var sources=publishers.Where(x=>(string)x["group"]==group).ToArray();
+            int enabled=sources.Count(x=>draftNews.Contains((string)x["id"]));
+            Add(NewsGroup(group)+"     •     "+enabled+" / "+sources.Length,()=>SourceList(group,pos,sources,0));
+        }
+        Add("Cancel",newsBack);Render(selected);
+    }
+    void SourceList(string group,int pos,JToken[] sources,int selected){
+        Begin(NewsGroup(group),"OK toggles a publisher. Back returns to topics.");
+        parentPage=()=>EditSources(pos);
+        foreach(var publisher in sources){
+            string id=(string)publisher["id"];
+            int row=entries.Count;
+            Add((draftNews.Contains(id)?"✓    ":"      ")+(string)publisher["name"]+"     •     "+((string)publisher["lang"]??"").ToUpperInvariant(),
+                ()=>{
+                    if(!draftNews.Remove(id))draftNews.Add(id);
+                    SourceList(group,pos,sources,row);
+                });
+        }
+        Add("Done",()=>EditSources(0));Render(selected);
     }
 }

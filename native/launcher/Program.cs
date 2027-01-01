@@ -18,12 +18,15 @@ sealed partial class NativeHome : NUIApplication
     class Tile { public string Id, Name, Icon; }
     class Preferences {
         public List<string> watch=new List<string>();
+        public int saver=120,saverDim=1,newsPace=85;
+        public List<string> newsIds=new List<string>();
+        [JsonProperty(ObjectCreationHandling=ObjectCreationHandling.Replace)]
         public List<int> widgetKinds=new List<int>{0,1,2,3,4};
         public string city="", ticker="^GSPC", region="DE";
         public bool reduceMotion, use12Hour, fahrenheit,showWeather=true;
         public int weatherModel,theme,live=1;
         public int widgetSeconds=30, homeLight=100, sleepMinutes=30;
-        public bool showNews=true;
+        public bool showNews=true,manualDock;
         public int newsIndex, console;
         public int schema=1, hdmi=1, wallMinutes=15, photo=0;
         public List<string> dock=new List<string>(), hiddenApps=new List<string>();
@@ -36,9 +39,9 @@ sealed partial class NativeHome : NUIApplication
     readonly List<Action> actions=new List<Action>();
     readonly ConcurrentQueue<Action> jobs=new ConcurrentQueue<Action>();
     readonly string[] nav={"All apps","Control Center","Smart home","Backgrounds","Settings","Today","Where to Watch"};
-    readonly View[] cards=new View[7];
-    readonly ImageView[] icons=new ImageView[7];
-    readonly TextLabel[] captions=new TextLabel[7],tabs=new TextLabel[9];
+    readonly View[] cards=new View[10];
+    readonly ImageView[] icons=new ImageView[10];
+    readonly TextLabel[] captions=new TextLabel[10],tabs=new TextLabel[9];
     readonly ImageView[] background=new ImageView[2];
     readonly Color glass=new Color(.065f,.10f,.20f,.83f);
     readonly Color muted=new Color(.79f,.84f,.94f,1);
@@ -73,6 +76,7 @@ sealed partial class NativeHome : NUIApplication
         prefs.watch=(prefs.watch??new List<string>()).Where(TodayData.ValidSymbol).Distinct().Take(15).ToList();
         if(!prefs.watch.Contains(prefs.ticker))prefs.watch.Insert(0,prefs.ticker);
         prefs.watch=prefs.watch.Take(15).ToList();
+        NormalizeWidget();
         if(prefs.weatherModel<0||prefs.weatherModel>=TodayData.ModelNames.Length)prefs.weatherModel=0;
         var window=Window.Instance;
         scale=Math.Min(window.Size.Width/1920f,window.Size.Height/1080f);
@@ -101,7 +105,7 @@ sealed partial class NativeHome : NUIApplication
         while(jobs.TryDequeue(out var job))job();
         if(paused)return;
         var now=DateTime.Now;
-        CenterTick();MarketTick();UtilityTick();
+        CenterTick();MarketTick();UtilityTick();if(SaverTick(now))return;
         if(lastMinute!=now.Minute){
             if(page=="")ApplySky();
             lastMinute=now.Minute;clock.Text=now.ToString(prefs.use12Hour?"h:mm tt":"HH:mm");date.Text=now.ToString("dddd, d MMMM");
@@ -146,13 +150,14 @@ sealed partial class NativeHome : NUIApplication
     void Rebuild(){
         gridPage=-1;
         dock.Clear();dock.Add(new Tile{Name=ConsoleLabel()});
-        foreach(var id in prefs.dock){var t=apps.Find(a=>a.Id==id);if(t!=null&&dock.Count<7&&!dock.Contains(t))dock.Add(t);}
-        foreach(var key in new[]{"Netflix","YouTube","Prime Video","Spotify","Plex","Internet","Clean Home"}){
+        foreach(var id in prefs.dock){var t=apps.Find(a=>a.Id==id);if(t!=null&&dock.Count<cards.Length&&!dock.Contains(t))dock.Add(t);}
+        if(!prefs.manualDock)foreach(var key in new[]{"Netflix","YouTube","Prime Video","Spotify","Plex","Internet","Clean Home"}){
             var t=apps.Find(a=>a.Name.Equals(key,StringComparison.OrdinalIgnoreCase));
-            if(t!=null&&!prefs.hiddenApps.Contains(t.Id)&&!dock.Contains(t)&&dock.Count<7)dock.Add(t);
+            if(t!=null&&!prefs.hiddenApps.Contains(t.Id)&&!dock.Contains(t)&&dock.Count<cards.Length)dock.Add(t);
         }
-        foreach(var t in apps)if(dock.Count<7&&!prefs.hiddenApps.Contains(t.Id)&&!dock.Contains(t))dock.Add(t);
-        for(int i=0;i<7;i++){
+        if(!prefs.manualDock)foreach(var t in apps)if(dock.Count<cards.Length&&!prefs.hiddenApps.Contains(t.Id)&&!dock.Contains(t))dock.Add(t);
+        LayoutDock();
+        for(int i=0;i<cards.Length;i++){
             if(i>=dock.Count){cards[i].Hide();continue;}
             BindCard(i);
         }
@@ -170,7 +175,7 @@ sealed partial class NativeHome : NUIApplication
         title.Text=page!=""?"":widgetFocus?"Today":top<0?dock[index].Name:"";
         if(top>=0||widgetFocus){focus.Hide();return;}
         focus.Show();motion?.Stop();motion?.Dispose();motion=null;
-        var target=new Position((index==0?0:268+245*(index-1))*scale,11*scale,0);
+        var target=new Position((DockLeft(index)-7)*scale,(87-dockSize/2)*scale,0);
         if(!animate||prefs.reduceMotion){focus.Position=target;return;}
         motion=new Animation(115);motion.AnimateTo(focus,"Position",target);motion.Play();
     }
@@ -189,7 +194,7 @@ sealed partial class NativeHome : NUIApplication
     void Begin(string name,string hint){
         if(page=="Control Center"||(page=="Edit Home"&&moving))Save();
         if(page=="Upload from phone")StopPhone();
-        center?.Hide();PauseNews();
+        center?.Hide();editWidgetButton?.Hide();PauseNews();
         widgetCancel?.Cancel();version++;page=name;line=0;header.Text=name;subtitle.Text=hint;actions.Clear();entries.Clear();
         ResetPanel();
         float zoom=name=="Smart home"?.81f:1f;
@@ -241,6 +246,7 @@ sealed partial class NativeHome : NUIApplication
     void Key(object sender,Window.KeyEventArgs args){
         if(args.Key.State!=Tizen.NUI.Key.StateType.Down)return;
         var key=args.Key.KeyPressedName;
+        if(SaverKey(key))return;
         bool ok=key=="Return"||key=="Enter"||key=="KP_Enter"||key=="Select";
         if(key=="XF86Home"||key=="Home"){Home();return;}
         if(WeatherKey(key,ok)||ArticleKey(key,ok))return;
@@ -259,13 +265,14 @@ sealed partial class NativeHome : NUIApplication
         if(WidgetKey(key,dx,ok))return;
         if(ok){if(top>=0)OpenTab(top);else Launch(dock[index].Id);return;}
         if(key=="Down"&&top<0){Library();return;}
+        if(top<0&&dx>0&&index==dock.Count-1){FocusWidget();return;}
         if(key=="Up")top=0;else if(key=="Down")top=-1;
         else if(top>=0)top=Math.Min(tabs.Length-1,Math.Max(0,top+dx));
         else index=Math.Max(0,Math.Min(dock.Count-1,index+dx));
         Paint(dx!=0);
     }
     protected override void OnAppControlReceived(App.AppControlReceivedEventArgs e){base.OnAppControlReceived(e);Home();}
-    protected override void OnPause(){StopSky();HideMarket();if(page=="Edit Home"&&moving)Save();articleLoad?.Cancel();SpotifyPause();SuspendCenter();PauseNews();pendingInbox?.Cancel();widgetCancel?.Cancel();cancel?.Cancel();StopPhone();paused=true;pulse?.Stop();base.OnPause();}
+    protected override void OnPause(){StopSaver();StopSky();HideMarket();if(page=="Edit Home"&&moving)Save();articleLoad?.Cancel();SpotifyPause();SuspendCenter();PauseNews();pendingInbox?.Cancel();widgetCancel?.Cancel();cancel?.Cancel();StopPhone();paused=true;pulse?.Stop();base.OnPause();}
     protected override void OnResume(){base.OnResume();nextInbox=DateTime.MinValue;paused=false;pulse?.Start();Home();}
-    protected override void OnTerminate(){StopSky();HideMarket();articleLoad?.Cancel();SpotifyStop();SuspendCenter();PauseNews();pendingInbox?.Cancel();widgetCancel?.Cancel();StopPhone();done=true;cancel?.Cancel();pulse?.Stop();pulse?.Dispose();motion?.Dispose();fade?.Dispose();base.OnTerminate();}
+    protected override void OnTerminate(){StopSaver();StopSky();HideMarket();articleLoad?.Cancel();SpotifyStop();SuspendCenter();PauseNews();pendingInbox?.Cancel();widgetCancel?.Cancel();StopPhone();done=true;cancel?.Cancel();pulse?.Stop();pulse?.Dispose();motion?.Dispose();fade?.Dispose();base.OnTerminate();}
 }
