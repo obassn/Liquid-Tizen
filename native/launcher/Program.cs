@@ -26,7 +26,7 @@ sealed partial class NativeHome : NUIApplication
         public int newsIndex, console;
         public int schema=1, hdmi=1, wallMinutes=15, photo=0;
         public List<string> dock=new List<string>(), hiddenApps=new List<string>();
-        public string backdrop="";
+        public string backdrop="", rotation="Favorites";
         public List<string> favorites=new List<string>();
     }
     Preferences prefs=new Preferences();

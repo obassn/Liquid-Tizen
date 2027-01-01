@@ -29,6 +29,24 @@ sealed partial class NativeHome
         prefs.favorites=(prefs.favorites??new List<string>()).Where(photoNames.ContainsKey).Distinct().ToList();
         if(prefs.backdrop!="daily"&&!photoNames.ContainsKey(prefs.backdrop??""))prefs.backdrop="";
     }
+    List<string> RotationItems(){
+        if(prefs.rotation=="Favorites")return prefs.favorites;
+        return library.TryGetValue(prefs.rotation??"",out var items)?items:prefs.favorites;
+    }
+    void RotationSettings(){
+        Begin("Wallpaper rotation","Choose the collection to rotate.");
+        parentPage=()=>Settings(2,7);
+        foreach(string name in new[]{"Favorites"}.Concat(library.Keys)){
+            string choice=name;
+            Add((prefs.rotation==choice?"✓    ":"     ")+choice,()=>{
+                prefs.rotation=choice;
+                var items=RotationItems();
+                if(items.Count>0&&!items.Contains(prefs.backdrop)){prefs.backdrop=items[0];ShowPhoto();}
+                Save();RotationSettings();
+            });
+        }
+        Add("Back to appearance",()=>Settings(2,7));Render();
+    }
     void LibraryCategories(){
         Begin("Wallpapers","Choose a picture or rotate a collection of favorites.");
         parentPage=()=>Menu(3);
@@ -62,14 +80,17 @@ sealed partial class NativeHome
     }
     void AdvancePhoto(){
         if(string.IsNullOrEmpty(prefs.backdrop))prefs.photo++;
-        else if(prefs.favorites.Contains(prefs.backdrop)&&prefs.favorites.Count>1)
-            prefs.backdrop=prefs.favorites[(prefs.favorites.IndexOf(prefs.backdrop)+1)%prefs.favorites.Count];
+        else if(prefs.backdrop!="daily"){
+            var collection=RotationItems();
+            if(collection.Count>1&&collection.Contains(prefs.backdrop))
+                prefs.backdrop=collection[(collection.IndexOf(prefs.backdrop)+1)%collection.Count];
+        }
         ShowPhoto();
     }
     async void OnlinePhoto(){
         string id=prefs.backdrop;
         nextPhoto=id=="daily"?DateTime.Today.AddDays(1):
-            prefs.favorites.Contains(id)&&prefs.favorites.Count>1&&prefs.wallMinutes>0?
+            RotationItems().Contains(id)&&RotationItems().Count>1&&prefs.wallMinutes>0?
             DateTime.Now.AddMinutes(prefs.wallMinutes):DateTime.MaxValue;
         string stamp=id=="daily"?DateTime.Today.ToString("yyyyMMdd"):id;
         string file=Path.Combine(folder,"wall-"+stamp+".jpg");

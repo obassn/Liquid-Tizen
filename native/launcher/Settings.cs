@@ -155,6 +155,7 @@ sealed partial class NativeHome
                 prefs.wallMinutes=values[(Array.IndexOf(values,prefs.wallMinutes)+1)%values.Length];
                 ShowPhoto();Save();
             },prefs.wallMinutes==0?"Off":prefs.wallMinutes+" min");
+            Option("Rotation collection",RotationSettings,prefs.rotation??"Favorites");
             Option("Import backgrounds",()=>Enter("PC address and port","0123456789.:",false,address=>
                 Enter("Transfer code","ABCDEFGHIJKLMNOPQRSTUVWXYZ234567",true,code=>Import(address,code))),"Recovery");
             break;
