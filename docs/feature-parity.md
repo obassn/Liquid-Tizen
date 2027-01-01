@@ -56,3 +56,5 @@ Run both web builds, the NUI projects and provider tests in CI. After building t
 ## Weather and live themes in 0.5.0
 
 Native weather includes seven day cards, six hour pages, sunrise and sunset, wind, humidity and selectable Open-Meteo models. Appearance offers clear glass, Aurora and Sunset, plus smooth or animated live themes. Reduced motion disables animation. Weather and scene rendering still need comparison on a TV.
+
+Native Lab 0.6.0 adds world clocks and a countdown widget. Time zone availability depends on the TV runtime. The countdown runs while the launcher is active.

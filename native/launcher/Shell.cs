@@ -140,25 +140,25 @@ sealed partial class NativeHome
             if(!widgetBusy)UpdateWidget();
         }
         if(changeWidget!=DateTime.MinValue && (widgetFocus||prefs.widgetSeconds==0||now<changeWidget))return;
-        if(changeWidget!=DateTime.MinValue){widgetIndex=TodayData.WidgetStep(widgetIndex,prefs.watch,ref prefs.ticker,1);checkWidget=now.AddSeconds(1);}
+        if(changeWidget!=DateTime.MinValue){widgetIndex=NextWidget(1);checkWidget=now.AddSeconds(1);}
         ShowWidget();
     }
     void ShowWidget(){
         ShowSpark();
         changeWidget=DateTime.Now.AddSeconds(Math.Max(1,prefs.widgetSeconds));
-        widgetName.Text=(widgetFocus?"‹    ":"")+new[]{"FORECAST","MARKETS","PHOTOS"}[widgetIndex]+(widgetFocus?"    ›":"");
+        widgetName.Text=(widgetFocus?"‹    ":"")+new[]{"FORECAST","MARKETS","PHOTOS","WORLD CLOCK","TIMER"}[widgetIndex]+(widgetFocus?"    ›":"");
         widgetName.TextColor=widgetFocus?Color.White:muted;
         widget.Text=widgetIndex==0?(string.IsNullOrEmpty(prefs.city)?"Choose a city":prefs.city.Split('|')[0]):
-            widgetIndex==1?prefs.ticker:prefs.backdrop=="daily"?"Daily":photoNames.ContainsKey(prefs.backdrop??"")?photoNames[prefs.backdrop]:photos.Length==0?"Backgrounds":"Photo "+(prefs.photo+1)+" of "+photos.Length;
-        widgetHint.Text=widgetIndex==0?(prefs.city==weatherCity?lastWeather:"Open forecast"):widgetIndex==1?(prefs.ticker==marketSymbol?lastPrice:"Open chart"):prefs.backdrop=="daily"?"New photo every day":prefs.wallMinutes==0?"Rotation off":"Rotation every "+prefs.wallMinutes+" min";
+            widgetIndex==1?prefs.ticker:widgetIndex==3?DateTime.Now.ToString("HH:mm"):widgetIndex==4?TimerLabel():prefs.backdrop=="daily"?"Daily":photoNames.ContainsKey(prefs.backdrop??"")?photoNames[prefs.backdrop]:photos.Length==0?"Backgrounds":"Photo "+(prefs.photo+1)+" of "+photos.Length;
+        widgetHint.Text=widgetIndex==0?(prefs.city==weatherCity?lastWeather:"Open forecast"):widgetIndex==1?(prefs.ticker==marketSymbol?lastPrice:"Open chart"):widgetIndex==3?"Local time":widgetIndex==4?"Countdown":prefs.backdrop=="daily"?"New photo every day":prefs.wallMinutes==0?"Rotation off":"Rotation every "+prefs.wallMinutes+" min";
     }
     bool WidgetKey(string key,int dx,bool ok){
         if(!widgetFocus&&key=="Down"&&top>=0){widgetFocus=true;top=-1;ShowWidget();Paint(false);return true;}
         if(!widgetFocus)return false;
         if(ok){
             if(widgetIndex==0){if(string.IsNullOrEmpty(prefs.city))TodaySearch();else TodayWeather();}
-            else if(widgetIndex==1)TodayMarket();else Menu(3);
-        }else if(dx!=0){widgetIndex=TodayData.WidgetStep(widgetIndex,prefs.watch,ref prefs.ticker,dx);checkWidget=DateTime.Now.AddMilliseconds(450);ShowWidget();}
+            else if(widgetIndex==1)TodayMarket();else if(widgetIndex==3)WorldClock();else if(widgetIndex==4)TimerPage();else Menu(3);
+        }else if(dx!=0){widgetIndex=NextWidget(dx);checkWidget=DateTime.Now.AddMilliseconds(450);ShowWidget();}
         else if(key=="Down"||key=="Up"){widgetFocus=false;top=key=="Up"?0:-1;ShowWidget();Paint(false);}
         return true;
     }

@@ -100,7 +100,7 @@ sealed partial class NativeHome : NUIApplication
         while(jobs.TryDequeue(out var job))job();
         if(paused)return;
         var now=DateTime.Now;
-        CenterTick();MarketTick();
+        CenterTick();MarketTick();UtilityTick();
         if(lastMinute!=now.Minute){
             if(page=="")ApplySky();
             lastMinute=now.Minute;clock.Text=now.ToString(prefs.use12Hour?"h:mm tt":"HH:mm");date.Text=now.ToString("dddd, d MMMM");
@@ -248,7 +248,7 @@ sealed partial class NativeHome : NUIApplication
         if(completing!=null){Type(key,dx,ok);return;}
         if(page=="Settings"){SettingsKey(key,dx,ok);return;}
         if(page=="Control Center"){CenterKey(key,dx,ok);return;}
-        if(MarketKey(key,dx,ok)||SpotifyKey(key,dx)||EditDockKey(key,dx,ok)||DeviceKey(key,dx))return;
+        if(UtilityKey(key,dx,ok)||MarketKey(key,dx,ok)||SpotifyKey(key,dx)||EditDockKey(key,dx,ok)||DeviceKey(key,dx))return;
         if(gridMode){GridKey(key,dx,ok);return;}
         if(page!=""){
             if(key=="Down"||key=="Up")Render(line+(key=="Down"?1:-1));
