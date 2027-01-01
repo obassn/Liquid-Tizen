@@ -294,7 +294,15 @@
 
   restoreAlbum();
   loadWallpaperCatalog();
-  window.addEventListener("resize", fit);
+  var fitFrame=0;
+  function scheduleFit(){
+    if(fitFrame)return;
+    fitFrame=requestAnimationFrame(function(){
+      fitFrame=0;
+      fit();
+    });
+  }
+  window.addEventListener("resize", scheduleFit);
   document.addEventListener("keydown", onKeyDown);
   document.addEventListener("keydown", function (e) {
     if(videoWindowOpen||sourceBusy||resting||justWoke()||mode||paperOpen||simOpen||thingsOpen||state.controlsOpen||state.suppressActivate||weatherOpen)return;
