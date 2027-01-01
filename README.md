@@ -121,6 +121,8 @@ Setup keeps certificates, choices, imported images and credentials in the local 
 
 ## Native development preview
 
+Native Lab 0.3.0 adds two-pane Settings, direct dock editing, a scrollable news reader and Control Center. It also adds adjustable smart lights and Spotify Connect controls. The [feature comparison and setup notes](docs/feature-parity.md) explain the supported controls, account requirements and remaining TV tests.
+
 Setup checks the TV’s reported capabilities and keeps the compatible web launcher selected. The separate [C# NUI prototype and test matrix](docs/feature-parity.md) and [benchmark](docs/native.md) are for developers. The prototype has its own settings and does not replace your Home mapping.
 
 ## Build and test

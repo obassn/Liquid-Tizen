@@ -19,11 +19,11 @@ sealed partial class NativeHome : NUIApplication
     class Preferences {
         public string city="", ticker="^GSPC", region="DE";
         public bool reduceMotion, use12Hour;
-        public int widgetSeconds=30;
+        public int widgetSeconds=30, homeLight=100, sleepMinutes=30;
         public bool showNews=true;
         public int newsIndex, console;
         public int schema=1, hdmi=1, wallMinutes=15, photo=0;
-        public List<string> dock=new List<string>();
+        public List<string> dock=new List<string>(), hiddenApps=new List<string>();
         public string backdrop="";
         public List<string> favorites=new List<string>();
     }
@@ -82,6 +82,7 @@ sealed partial class NativeHome : NUIApplication
         clock=Text(root,"",90,92,104,550);
         date=Text(root,"",96,221,31,680);
         CreateShell();
+        InitCenter();
         LoadLibrary();LoadInbox();photos=PhotoImport.Load(folder);ShowPhoto();Rebuild();Tick();
         window.KeyEvent+=Key;
         pulse=new Timer(100);pulse.Tick+=(s,e)=>{Tick();return !done;};pulse.Start();
@@ -91,6 +92,7 @@ sealed partial class NativeHome : NUIApplication
         while(jobs.TryDequeue(out var job))job();
         if(paused)return;
         var now=DateTime.Now;
+        CenterTick();
         if(lastMinute!=now.Minute){
             lastMinute=now.Minute;clock.Text=now.ToString(prefs.use12Hour?"h:mm tt":"HH:mm");date.Text=now.ToString("dddd, d MMMM");
             greeting.Text=now.Hour<12?"G O O D   M O R N I N G":now.Hour<18?"G O O D   A F T E R N O O N":"G O O D   E V E N I N G";
@@ -128,27 +130,30 @@ sealed partial class NativeHome : NUIApplication
             var found=await App.ApplicationManager.GetInstalledApplicationsAsync();
             var items=found.Where(a=>!a.IsNoDisplay&&!string.IsNullOrEmpty(a.Label)&&a.ApplicationId!="ClnNui0001.Launcher")
                 .Select(a=>new Tile{Id=a.ApplicationId,Name=a.Label,Icon=a.IconPath}).OrderBy(t=>t.Name).ToList();
-            jobs.Enqueue(()=>{apps.Clear();apps.AddRange(items);Rebuild();if(page=="All apps"||page=="Pin to dock")OpenGrid(page=="Pin to dock");});
+            jobs.Enqueue(()=>{apps.Clear();apps.AddRange(items);Rebuild();if(page=="Edit Home")EditDock();else if(page=="All apps"||page=="Pin to dock")OpenGrid(page=="Pin to dock");});
         }catch{jobs.Enqueue(()=>notice.Text="This firmware did not provide an app list.");}
     }
     void Rebuild(){
         gridPage=-1;
         dock.Clear();dock.Add(new Tile{Name=ConsoleLabel()});
-        foreach(var id in prefs.dock){var t=apps.Find(a=>a.Id==id);if(t!=null&&!dock.Contains(t))dock.Add(t);}
+        foreach(var id in prefs.dock){var t=apps.Find(a=>a.Id==id);if(t!=null&&dock.Count<7&&!dock.Contains(t))dock.Add(t);}
         foreach(var key in new[]{"Netflix","YouTube","Prime Video","Spotify","Plex","Internet","Clean Home"}){
             var t=apps.Find(a=>a.Name.Equals(key,StringComparison.OrdinalIgnoreCase));
-            if(t!=null&&!dock.Contains(t)&&dock.Count<7)dock.Add(t);
+            if(t!=null&&!prefs.hiddenApps.Contains(t.Id)&&!dock.Contains(t)&&dock.Count<7)dock.Add(t);
         }
-        foreach(var t in apps)if(dock.Count<7&&!dock.Contains(t))dock.Add(t);
+        foreach(var t in apps)if(dock.Count<7&&!prefs.hiddenApps.Contains(t.Id)&&!dock.Contains(t))dock.Add(t);
         for(int i=0;i<7;i++){
             if(i>=dock.Count){cards[i].Hide();continue;}
-            cards[i].Show();var t=dock[i];
-            string icon=i==0?Asset(consoleIcons[prefs.console]):IconFor(t);
-            bool valid=!string.IsNullOrEmpty(icon)&&File.Exists(icon);
-            captions[i].Text=valid&&i!=0?"":t.Name;
-            if(valid){icons[i].ResourceUrl=icon;icons[i].Show();}else icons[i].Hide();
+            BindCard(i);
         }
         index=Math.Min(index,dock.Count-1);Paint(false);
+    }
+    void BindCard(int i){
+        cards[i].Show();var t=dock[i];
+        string icon=i==0?Asset(consoleIcons[prefs.console]):IconFor(t);
+        bool valid=!string.IsNullOrEmpty(icon)&&File.Exists(icon);
+        captions[i].Text=valid&&i!=0?"":t.Name;
+        if(valid){icons[i].ResourceUrl=icon;icons[i].Show();}else icons[i].Hide();
     }
     void Paint(bool animate){
         PaintNavigation();
@@ -159,21 +164,28 @@ sealed partial class NativeHome : NUIApplication
         if(!animate||prefs.reduceMotion){focus.Position=target;return;}
         motion=new Animation(115);motion.AnimateTo(focus,"Position",target);motion.Play();
     }
-    void Launch(string id){
+    void Launch(string id,int? input=null){
         try{
             var request=new App.AppControl{ApplicationId=id??"org.tizen.tv-viewer",Operation="http://tizen.org/appcontrol/operation/default"};
             if(id==null){
-                string source=(12+prefs.hdmi).ToString();
+                int port=input??prefs.hdmi;
+                string source=(12+port).ToString();
                 request.ExtraData.Add("change_source",source);request.ExtraData.Add("sourceType",source);
-                request.ExtraData.Add("sourceName","HDMI "+prefs.hdmi);request.ExtraData.Add("mbrIndex","-2");
+                request.ExtraData.Add("sourceName","HDMI "+port);request.ExtraData.Add("mbrIndex","-2");
             }
             App.AppControl.SendLaunchRequest(request);
         }catch{notice.Text="This TV could not open that app or input.";}
     }
     void Begin(string name,string hint){
-        PauseNews();
+        if(page=="Control Center"||(page=="Edit Home"&&moving))Save();
+        if(page=="Upload from phone")StopPhone();
+        center?.Hide();PauseNews();
         widgetCancel?.Cancel();version++;page=name;line=0;header.Text=name;subtitle.Text=hint;actions.Clear();entries.Clear();
-        ResetPanel();panel.Show();title.Text="";
+        ResetPanel();
+        float zoom=name=="Smart home"?.81f:1f;
+        panel.Scale=new Vector3(zoom,zoom,1);
+        panel.Position=new Position((960-775*zoom)*scale,(name=="Smart home"?55:98)*scale,0);
+        panel.Show();title.Text="";
     }
     readonly List<string> entries=new List<string>();
     void Add(string name,Action action){entries.Add(name);actions.Add(action);}
@@ -192,7 +204,8 @@ sealed partial class NativeHome : NUIApplication
     void Library(){OpenGrid(false);}
     void Home(){
         if(panel==null)return;
-        StopPhone();widgetFocus=false;ResetPanel();ShowWidget();
+        if(page=="Control Center"||(page=="Edit Home"&&moving))Save();
+        SpotifyPause();CloseArticle();center?.Hide();StopPhone();widgetFocus=false;ResetPanel();ShowWidget();
         version++;page="";top=-1;completing=null;input="";cancel?.Cancel();panel.Hide();Paint(false);PaintNews();
     }
     void Menu(int n,int at=0){
@@ -202,14 +215,8 @@ sealed partial class NativeHome : NUIApplication
         if(n==0){Library();return;}
         if(n==2){Devices();return;}
         Begin(nav[n],"Use the arrows to browse and OK to select. Back returns home.");
-        if(n==1){
-            try{
-                var a=AudioManager.VolumeController;var media=AudioVolumeType.Media;
-                Add("Volume     "+a.Level[media]+"    /    "+a.MaxLevel[media]+"      ‹   ›",()=>{});
-            }catch{Add("Use your TV remote for volume",()=>{});}
-            for(int i=1;i<=4;i++){int port=i;Add("HDMI "+port,()=>{prefs.hdmi=port;Save();Rebuild();Launch(null);});}
-            Add("TV settings",()=>Launch("com.samsung.tv.coba.setting"));
-        }else if(n==3){
+        if(n==1){ShowCenter();return;}
+        if(n==3){
             Add("Wallpaper library",LibraryCategories);
             Add("Upload from phone",PhoneUpload);
             Add("Import backgrounds",()=>Enter("PC address and port","0123456789.:",false,address=>
@@ -226,18 +233,17 @@ sealed partial class NativeHome : NUIApplication
         var key=args.Key.KeyPressedName;
         bool ok=key=="Return"||key=="Enter"||key=="KP_Enter"||key=="Select";
         if(key=="XF86Home"||key=="Home"){Home();return;}
+        if(ArticleKey(key,ok))return;
         if(key=="Back"||key=="XF86Back"||key=="Escape"){if(ReturnPanel())return;if(page=="")Exit();else Home();return;}
         int dx=key=="Right"?1:key=="Left"?-1:0;
         if(completing!=null){Type(key,dx,ok);return;}
+        if(page=="Settings"){SettingsKey(key,dx,ok);return;}
+        if(page=="Control Center"){CenterKey(key,dx,ok);return;}
+        if(SpotifyKey(key,dx)||EditDockKey(key,dx,ok)||DeviceKey(key,dx))return;
         if(gridMode){GridKey(key,dx,ok);return;}
         if(page!=""){
             if(key=="Down"||key=="Up")Render(line+(key=="Down"?1:-1));
             if(ok&&line<actions.Count)actions[line]();
-            else if(dx!=0&&page=="Control Center"&&line==0){
-                try{var a=AudioManager.VolumeController;var m=AudioVolumeType.Media;
-                    a.Level[m]=Math.Max(0,Math.Min(a.MaxLevel[m],a.Level[m]+dx));Menu(1);
-                }catch{notice.Text="Use the TV volume keys.";}
-            }
             return;
         }
         if(WidgetKey(key,dx,ok))return;
@@ -249,7 +255,7 @@ sealed partial class NativeHome : NUIApplication
         Paint(dx!=0);
     }
     protected override void OnAppControlReceived(App.AppControlReceivedEventArgs e){base.OnAppControlReceived(e);Home();}
-    protected override void OnPause(){PauseNews();pendingInbox?.Cancel();widgetCancel?.Cancel();cancel?.Cancel();StopPhone();paused=true;pulse?.Stop();base.OnPause();}
+    protected override void OnPause(){if(page=="Edit Home"&&moving)Save();articleLoad?.Cancel();SpotifyPause();SuspendCenter();PauseNews();pendingInbox?.Cancel();widgetCancel?.Cancel();cancel?.Cancel();StopPhone();paused=true;pulse?.Stop();base.OnPause();}
     protected override void OnResume(){base.OnResume();nextInbox=DateTime.MinValue;paused=false;pulse?.Start();Home();}
-    protected override void OnTerminate(){PauseNews();pendingInbox?.Cancel();widgetCancel?.Cancel();StopPhone();done=true;cancel?.Cancel();pulse?.Stop();pulse?.Dispose();motion?.Dispose();fade?.Dispose();base.OnTerminate();}
+    protected override void OnTerminate(){articleLoad?.Cancel();SpotifyStop();SuspendCenter();PauseNews();pendingInbox?.Cancel();widgetCancel?.Cancel();StopPhone();done=true;cancel?.Cancel();pulse?.Stop();pulse?.Dispose();motion?.Dispose();fade?.Dispose();base.OnTerminate();}
 }

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns="http://tizen.org/ns/packages" api-version="5.0" package="ClnNui0001" version="0.2.0">
+<manifest xmlns="http://tizen.org/ns/packages" api-version="5.0" package="ClnNui0001" version="0.3.0">
   <profile name="tv"/>
   <ui-application appid="ClnNui0001.Launcher" exec="CleanNative.dll" type="dotnet" multiple="false" taskmanage="true" nodisplay="false" launch_mode="single">
     <label>Clean Home Native Lab</label>
@@ -9,6 +9,7 @@
     <privilege>http://tizen.org/privilege/internet</privilege>
     <privilege>http://tizen.org/privilege/application.info</privilege>
     <privilege>http://tizen.org/privilege/application.launch</privilege>
+    <privilege>http://tizen.org/privilege/display</privilege>
     <privilege>http://tizen.org/privilege/volume.set</privilege>
   </privileges>
 </manifest>

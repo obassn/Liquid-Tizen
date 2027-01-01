@@ -4,7 +4,7 @@
     <TargetFramework>tizen50</TargetFramework>
     <TizenNetPackageVersion>6.0.0.14995</TizenNetPackageVersion>
     <DebugType>none</DebugType>
-    <Version>0.2.0</Version>
+    <Version>0.3.0</Version>
     <DefaultItemExcludes>$(DefaultItemExcludes);launcher/**;web/**</DefaultItemExcludes>
     <LangVersion>7.3</LangVersion>
   </PropertyGroup>

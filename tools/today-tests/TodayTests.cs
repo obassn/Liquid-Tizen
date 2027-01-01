@@ -8,6 +8,9 @@ class TodayTests
     static void Check(bool ok){if(!ok)throw new Exception("Unexpected data result.");}
     static void Main(){
         CultureInfo.CurrentCulture=CultureInfo.InvariantCulture;
+        NativeHome.CheckEditor();
+        WatchTests.CheckCatalogue();
+        ArticleTests.CheckReader();
         var weather=TodayData.Forecast(@"{
             'current':{'temperature_2m':12.1,'weather_code':0,'is_day':0},
             'hourly':{'time':['2026-03-01T04:00','2026-03-02T05:00'],'temperature_2m':[10,2],'weather_code':[0,73],'is_day':[0,1],'precipitation_probability':[0,30]},
@@ -30,13 +33,6 @@ class TodayTests
         var prices=TodayData.Prices(@"{'chart':{'result':[{'meta':{'currency':'USD','gmtoffset':0},
           'timestamp':[10000,96400,182800],'indicators':{'quote':[{'close':[100,null,102]}]}}]}}");
         Check(prices.Values.Count==2 && prices.Values[0]==100 && prices.Values[1]==102 && prices.Count==2 && prices[0].Contains("+2.00%") && prices[1].Contains("100.00 USD"));
-        var titles=WatchData.Parse(@"{'data':{'popularTitles':{'edges':[{'node':{'objectType':'SHOW','content':{'title':'Demo','shortDescription':'Other'},'english':{'shortDescription':'English'},'offers':[
-          {'package':{'clearName':'Netflix'},'monetizationType':'FLATRATE','standardWebURL':'https://www.netflix.com/title/12345678'},
-          {'package':{'clearName':'Unsafe'},'monetizationType':'RENT','standardWebURL':'file:///not-allowed'}
-        ]}}]}}}");
-        Check(titles.Count==1&&titles[0].Kind=="Series"&&titles[0].Description=="English"&&titles[0].Offers.Count==1);
-        bool resume;
-        Check(WatchData.Payload(titles[0].Offers[0],"org.tizen.netflix-app",out resume).Contains("12345678")&&resume);
         Check(WatchData.Provider("Prime Video")=="prime"&&WatchData.Provider("Unknown")=="");
         Console.WriteLine("Passed streaming offers, forecast, RSS, Atom, date filtering, XML safety and stock data checks.");
     }

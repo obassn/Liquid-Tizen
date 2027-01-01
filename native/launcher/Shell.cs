@@ -61,6 +61,7 @@ sealed partial class NativeHome
     }
 
     void ResetPanel(){
+        editSheet?.Hide();settingsLayer?.Hide();
         parentPage=null;
         if(grid!=null)grid.Hide();
         if(trend!=null)trend.Hide();
@@ -124,7 +125,7 @@ sealed partial class NativeHome
         if(ok){
             string id=apps[gridIndex].Id;
             if(!editGrid){Launch(id);return;}
-            prefs.dock.Remove(id);prefs.dock.Insert(0,id);prefs.dock=prefs.dock.Take(6).ToList();
+            prefs.hiddenApps.Remove(id);prefs.dock.Remove(id);prefs.dock.Insert(0,id);prefs.dock=prefs.dock.Take(6).ToList();
             index=1;Save();Rebuild();Home();return;
         }
         if(key=="Up"&&gridIndex<6){if(!ReturnPanel())Home();return;}
@@ -133,65 +134,6 @@ sealed partial class NativeHome
         if(next>=0&&next<apps.Count&&next!=gridIndex){gridIndex=next;DrawGrid();}
     }
 
-    void Settings(int selected=0){
-        Begin("Settings","Clean Home    /    Native Lab");
-        Add("Appearance & widgets",Appearance);
-        Add("Apps & dock",AppOptions);
-        Add("Console & inputs",Inputs);
-        Add("Backgrounds",()=>{Menu(3);parentPage=()=>Settings(3);});
-        Add("Weather & markets",()=>{Today();parentPage=()=>Settings(4);});
-        Add("Smart home",()=>{Connect();parentPage=()=>Settings(5);});
-        Add("About",About);
-        Render(selected);
-    }
-    void Appearance(){AppearanceAt(0);}
-    void AppearanceAt(int at){
-        Begin("Appearance & widgets","Settings    /    Display");
-        parentPage=()=>Settings();
-        Add("Clock     "+(prefs.use12Hour?"12-hour":"24-hour"),()=>{prefs.use12Hour=!prefs.use12Hour;lastMinute=-1;Save();AppearanceAt(0);});
-        Add("Reduce motion     "+(prefs.reduceMotion?"On":"Off"),()=>{prefs.reduceMotion=!prefs.reduceMotion;Save();AppearanceAt(1);});
-        Add("Rotate widgets     "+(prefs.widgetSeconds==0?"Off":prefs.widgetSeconds+" s"),()=>{
-            int[] intervals={0,10,30,60,120,300};
-            prefs.widgetSeconds=intervals[(Array.IndexOf(intervals,prefs.widgetSeconds)+1)%intervals.Length];
-            changeWidget=DateTime.MinValue;Save();AppearanceAt(2);
-        });
-        Add("Weather location",TodaySearch);
-        Add("Stock symbol",TodaySymbol);
-        Add("News on Home     "+(prefs.showNews?"On":"Off"),()=>{
-            prefs.showNews=!prefs.showNews;Save();newsRefresh=DateTime.MinValue;AppearanceAt(5);
-        });
-        Render(at);
-    }
-    void AppOptions(){
-        Begin("Apps & dock","Settings    /    Launcher");
-        parentPage=()=>Settings(1);
-        Add("Pin an app",()=>OpenGrid(true));Add("All apps",Library);
-        Add("Refresh apps",()=>{Discover();Home();});
-        if(prefs.dock.Count>0)Add("Restore default dock",()=>{prefs.dock.Clear();Save();Rebuild();Home();});
-        Render();
-    }
-    void Inputs(){
-        Begin("Console & inputs","Select the HDMI port for the dock shortcut.");
-        parentPage=()=>Settings(2);
-        for(int i=1;i<=4;i++){
-            int port=i;
-            Add("HDMI "+i+(prefs.hdmi==i?"      •     Pinned":""),()=>{prefs.hdmi=port;Save();Rebuild();Inputs();});
-        }
-        Add("Console     "+consoleNames[prefs.console],()=>{
-            prefs.console=(prefs.console+1)%consoleNames.Length;Save();Rebuild();Inputs();Render(4);
-        });
-        Add("Open HDMI "+prefs.hdmi,()=>Launch(null));
-        Render(prefs.hdmi-1);
-    }
-    void About(){
-        Begin("About","Clean Home Native Lab     •     Version 0.2.0");
-        parentPage=()=>Settings(6);
-        Add("Installed apps     "+apps.Count,Library);
-        Add("Local backgrounds     "+photos.Length,()=>Menu(3));
-        Add("Open Clean Home web launcher",()=>Launch("ClnHome001.Launcher"));
-        Add("Back to Settings",()=>Settings(6));
-        Render();
-    }
     void RotateWidget(DateTime now){
         if(now>=checkWidget){
             checkWidget=now.AddSeconds(15);

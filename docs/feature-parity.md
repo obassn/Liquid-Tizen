@@ -2,19 +2,30 @@
 
 Setup 1.3.0 offers automatic web variant selection and a web-only override. Model year and browser engine are estimates. Check reported firmware, signing and runtime on the exact TV. Missing capabilities stay unknown. A successful benchmark does not qualify an entire model family for automatic native installation.
 
-| Feature | Web 1.9.0 | Native Lab 0.2.0 | Test boundary |
+| Feature | Web 1.9.0 | Native Lab 0.3.0 | Test boundary |
 |---|---|---|---|
-| Apps, dock, remote focus | Full launcher | Animated dock, 18-tile paged grid and pins | [Same-scene benchmark](native.md) exercises isolated test apps |
+| Apps, dock, remote focus | Full launcher | Live dock editing, hide, pin, reset and 18-tile paged grid | Headless key tests. [Earlier benchmark](native.md) covers isolated apps |
 | HDMI, Home and volume | Samsung APIs and configured Home mapping | TV viewer request, resume and media volume | Native switching, return and TV-wide volume need hardware tests |
 | Photos | Automatic Setup and QR via Setup | Local QR server, provisioned Setup or manual import | Synthetic LAN tests with actual Go server, Chrome and .NET host |
 | Wallpaper library | Daily, categories, favorites and animated themes | Shared 132 stills, daily photo and favorites | Network availability varies |
-| SmartThings | Personal token or private OAuth | Personal token or private OAuth, limited controls | Mock status, commands and renewal |
+| SmartThings | Personal token or private OAuth | Personal token or private OAuth, switch and supported level controls | Mock status, commands and renewal |
 | Google Nest | Thermostat readings and supported fan timer | Thermostat readings | Simulated responses only |
-| Home Assistant | Hub OAuth or long-lived token | Hub long-lived token | Hub required |
-| Weather, news, stocks | Widgets and detail pages | Rotating widgets, hourly forecasts, single-source ticker, feed summaries and monthly stock charts | Host parser tests |
+| Home Assistant | Hub OAuth or long-lived token | Hub long-lived token, switch and light levels | Hub required |
+| Weather, news, stocks | Widgets and detail pages | Rotating widgets, hourly forecasts, single-source ticker, source selection and article reader and monthly stock charts | Host parser tests |
 | Where to Watch | Search and provider launches | Title and region search with provider links | Parser fixtures only, deep links vary by provider |
-| Spotify, full Control Center, full news articles, web themes and migration | Web UI | Use the web launcher | Port pending |
+| Control Center | Volume, brightness and timer | Sliders, sleep timer, inputs and shortcuts | No physical volume, brightness or power-off tests in this preview |
+| Spotify | Connected playback controls | Spotify Connect remote with PKCE | Simulated OAuth, refresh, control and disconnect |
+| Settings | Glass category layout | Two panes, ten categories, About with version and IP | Visual comparison on TV pending |
+| Themes, migration and market detail | Web themes and intraday charts | No animated theme parity, shared preferences or detailed intraday charts yet | Keep the web app installed |
 | Preferences, TV credentials | Web app storage | Separate private data, secure storage when available | No cross-app migration |
+
+## Using Native Lab 0.3.0
+
+- Choose **Edit Home** and move left or right to select an app. Press OK on **Move app**, move the tile and press OK again. Removing a tile only hides it from Home. Restore the original order in **Settings → Apps & dock**.
+- In **Smart home**, press OK to switch a supported device. Use left or right on a percentage and OK to apply the new level. The launcher checks the returned device state.
+- **Control Center** tries the display API when one adjustable display is reported. **Home brightness** only dims the launcher. For the sleep timer, confirm the correct powered-on SmartThings TV. The timer cancels if the launcher pauses. The TV identity is checked again before sending a power-off command. Acceptance does not confirm shutdown.
+- In **Settings → TV & network → Spotify**, use a Spotify developer client ID registered with the exact loopback redirect `http://127.0.0.1:8795/callback`. Never enter a client secret. This controls an existing Spotify Connect player. Allow for account restrictions and Premium requirements. The TV browser must return to the local listener while the app can process the callback. This flow still needs hardware validation.
+- The news reader scrolls with up and down. Left and right change pages. Some publishers only expose summaries or require a browser or subscription.
 
 ## Run the preview
 
@@ -22,7 +33,7 @@ Install .NET 8 and configure a Samsung TV signing profile in Tizen Studio. From 
 
 For automatic desktop delivery in Native Lab, pass -SetupTV with the exact saved TV name or ID to the signing script. The default profile source is CleanHomeSetup/tvs.json under ApplicationData. Override it with -SetupProfiles when necessary. Only the selected TV’s private upload connection is added to the signed package under bin/private/signed. Keep that file private. With Native Lab open choose **Troubleshooting → Upload to Native Lab** in Setup. This uses TCP 48629. Rebuild the private package when the TV is enrolled again. The standard build has no connection key.
 
-The phone dashboard in **Settings → Backgrounds → Upload from phone** uses a five-minute local HTTP listener on the TV. Only use trusted home Wi-Fi. A mobile Chromium simulation verified two-photo uploads, invalid file and session handling and storage on a .NET host. The new native screens, TV listener, remote selection and one-click delivery still need hardware verification. Native uses translucent SVG surfaces and does not reproduce every web visual effect.
+The phone dashboard in **Settings → Appearance → Upload from phone** uses a five-minute local HTTP listener on the TV. Only use trusted home Wi-Fi. A mobile Chromium simulation verified two-photo uploads, invalid file and session handling and storage on a .NET host. The new native screens, TV listener, remote selection and one-click delivery still need hardware verification. Native uses translucent SVG surfaces and does not reproduce every web visual effect.
 
 ### Earlier importer checks
 

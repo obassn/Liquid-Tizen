@@ -38,7 +38,7 @@ sealed partial class NativeHome
                 if(expected!=version)return;
                 Begin(title,"Data unavailable. Check your connection or try again later.");
                 parentPage=back??Today;
-                Add("Try again",retry);Add(back==null?"Back to Today":"Back to search",parentPage);Render();
+                Add("Try again",retry);Add(back==null?"Back to Today":"Back",parentPage);Render();
             });
         }finally{
             jobs.Enqueue(()=>{if(cancel==source)cancel=null;source.Dispose();});
@@ -116,51 +116,67 @@ sealed partial class NativeHome
         foreach(var row in prices)Add(row,ChartPage);
         Render();
     }
+    string NewsGroup(string id){
+        if(id.Length==2)return RegionLabel(id);
+        if(id=="tech")return "Technology";
+        return char.ToUpperInvariant(id[0])+id.Substring(1);
+    }
     void TodaySources(int selected=0)
     {
-        Begin("News","Choose a publisher for the last 24 hours.");parentPage=Today;
+        Begin("News","Choose a topic or country. Stories appear in the publisher’s language.");
+        parentPage=Today;
         try{
             if(publishers==null)publishers=JArray.Parse(File.ReadAllText(Path.Combine(assets,"news-sources.json")));
-            int n=0;
-            foreach(var publisher in publishers){
-                string name=(string)publisher["name"],url=(string)publisher["url"];
-                int idx=n++;
-                Add(name+"     "+((string)publisher["group"]??"").ToUpperInvariant(),()=>TodayFeed(name,url,idx));
+            int saved=Math.Max(0,Math.Min(prefs.newsIndex,publishers.Count-1));
+            Add("Home feed     "+(string)publishers[saved]["name"],()=>ChooseFeed(saved));
+            var groups=publishers.Select(x=>(string)x["group"]).Where(x=>!string.IsNullOrEmpty(x)).Distinct()
+                .OrderBy(x=>x=="world"?0:x==prefs.region?1:x.Length==2?3:2).ThenBy(NewsGroup).ToArray();
+            for(int i=0;i<groups.Length;i++){
+                string group=groups[i];int pos=i+1;
+                var sources=Enumerable.Range(0,publishers.Count).Where(n=>(string)publishers[n]["group"]==group).ToArray();
+                Add(NewsGroup(group)+"     •     "+sources.Length+(sources.Length==1?" publisher":" publishers"),
+                    ()=>SourceList(group,pos,sources));
             }
         }catch{subtitle.Text="News sources unavailable.";}
         Add("Back to Today",Today);Render(selected);
     }
+    void SourceList(string group,int pos,int[] sources,int selected=0)
+    {
+        Begin(NewsGroup(group),"Choose a publisher for the last 24 hours.");
+        parentPage=()=>TodaySources(pos);
+        for(int i=0;i<sources.Length;i++){
+            int index=sources[i],row=i;
+            var publisher=publishers[index];
+            Add((string)publisher["name"]+"     •     "+((string)publisher["lang"]??"").ToUpperInvariant(),
+                ()=>ChooseFeed(index,()=>SourceList(group,pos,sources,row)));
+        }
+        Add("All topics and countries",parentPage);Render(selected);
+    }
+    Action newsBack;
+    void ChooseFeed(int index,Action back=null){
+        newsBack=back??(()=>TodaySources());
+        TodayFeed((string)publishers[index]["name"],(string)publishers[index]["url"],index);
+    }
     void TodayFeed(string name,string url,int source)
     {
-        TodayLoad(name,ct=>TodayData.News(url,ct),rows=>TodayStories(name,source,rows,0),()=>TodayFeed(name,url,source));
+        TodayLoad(name,ct=>TodayData.News(url,ct),rows=>TodayStories(name,source,rows,0),()=>TodayFeed(name,url,source),newsBack);
     }
     void TodayStories(string name,int source,List<TodayData.Story> rows,int selected)
     {
-        Begin(name,rows.Count==0?"No headlines from the last 24 hours.":"OK opens the publisher’s summary.");
-        parentPage=()=>TodaySources(source);
+        Begin(name,rows.Count==0?"No headlines from the last 24 hours.":"Open a headline to read it here.");
+        parentPage=newsBack;
         Add("Choose a different source",parentPage);
         Add("Use this publisher on Home",()=>{
             prefs.showNews=true;prefs.newsIndex=source;Save();
-            headlines=rows.Select(story=>story.Title).ToArray();
+            currentStory=0;headlines=rows.Select(story=>story.Title).ToArray();
             newsRefresh=rows.Count==0?DateTime.MinValue:DateTime.Now.AddMinutes(10);Home();
         });
         int i=1;
         foreach(var story in rows){
             int pos=++i;
-            Add(story.Time.LocalDateTime.ToString("HH:mm")+"     "+story.Title,()=>{
-                Begin(name,story.Time.LocalDateTime.ToString("f"));
-                Action back=()=>TodayStories(name,source,rows,pos);parentPage=back;
-                foreach(var text in new[]{story.Title,story.Summary}){
-                    string part="";
-                    foreach(string word in text.Split(' ')){
-                        if(part.Length>0&&part.Length+word.Length>57){Add(part,back);part="";}
-                        part+=part.Length==0?word:" "+word;
-                    }
-                    if(part.Length>0)Add(part,back);
-                }
-                Add("Back to headlines",back);Render();
-            });
+            Add(story.Time.LocalDateTime.ToString("HH:mm")+"     "+story.Title,
+                ()=>OpenArticle(name,story,()=>TodayStories(name,source,rows,pos)));
         }
-        Add("Back to Today",Today);Render(selected);
+        Add("Back to Today",Today);Render(rows.Count>0&&selected==0?2:selected);
     }
 }

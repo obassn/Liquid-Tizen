@@ -21,7 +21,7 @@ try {
     dotnet build CleanNative.csproj -c Release @options
     if ($LASTEXITCODE) {throw "NUI compilation failed"}
     $output=(New-Item -Type Directory -Force -Path "$base/signed").FullName
-    $file="ClnNui0001-0.2.0.tpk"
+    $file="ClnNui0001-0.3.0.tpk"
     $source=(Resolve-Path "$base/Release/tizen50/$file").Path
     & $Tizen package -t tpk -s $Profile -o $output -- $source
     if ($LASTEXITCODE) {throw "Check the Tizen security profile and certificate validity"}
@@ -30,7 +30,7 @@ try {
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $zip=[IO.Compression.ZipFile]::OpenRead($result)
     try {
-        foreach ($entry in @("author-signature.xml","signature1.xml","bin/CleanNative.dll","bin/Newtonsoft.Json.dll","bin/BouncyCastle.Cryptography.dll","res/default.jpg","res/news-sources.json","res/wallpapers.json","res/index.html","bin/QRCoder.dll","res/shell.svg","shared/res/bench.png","tizen-manifest.xml","CleanNative.deps.json")) {
+        foreach ($entry in @("author-signature.xml","signature1.xml","bin/CleanNative.dll","bin/Newtonsoft.Json.dll","bin/BouncyCastle.Cryptography.dll","res/default.jpg","res/news-sources.json","res/wallpapers.json","res/index.html","bin/QRCoder.dll","res/shell.svg","res/center.svg","res/center-focus.svg","res/settings-sheet.svg","shared/res/bench.png","tizen-manifest.xml","CleanNative.deps.json")) {
             if (!$zip.GetEntry($entry)) { throw "Missing $entry" }
         }
     } finally { $zip.Dispose() }

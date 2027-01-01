@@ -20,7 +20,7 @@ static class TodayData
         { Timeout=TimeSpan.FromSeconds(10), MaxResponseContentBufferSize=2*1024*1024 };
     internal sealed class Story
     {
-        public string Title, Summary;
+        public string Title, Summary, Link, Feed;
         public DateTimeOffset Time;
     }
 
@@ -122,7 +122,10 @@ static class TodayData
                 if(!DateTimeOffset.TryParse(Get("pubDate","published","date","updated"),Inv,DateTimeStyles.AssumeUniversal,out stamp)||
                    stamp>now.AddMinutes(5)||stamp<now.AddDays(-1))continue;
                 string title=Plain(Get("title"));
-                if(title.Length!=0)result.Add(new Story{Title=title,Summary=Plain(Get("description","summary")),Time=stamp});
+                var link=item.Elements().FirstOrDefault(n=>n.Name.LocalName=="link"&&
+                    ((string)n.Attribute("rel")==null||(string)n.Attribute("rel")=="alternate"));
+                string href=(string)link?.Attribute("href")??link?.Value;
+                if(title.Length!=0)result.Add(new Story{Title=title,Summary=Plain(Get("description","summary")),Time=stamp,Link=href});
             }
         }
         return result.OrderByDescending(x=>x.Time).Take(24).ToList();
@@ -130,7 +133,9 @@ static class TodayData
     public static async Task<List<Story>> News(string url,CancellationToken ct)
     {
         if(!url.StartsWith("https://",StringComparison.Ordinal))throw new FormatException();
-        return Headlines(await Fetch(url,ct).ConfigureAwait(false),DateTimeOffset.UtcNow);
+        var stories=Headlines(await Fetch(url,ct).ConfigureAwait(false),DateTimeOffset.UtcNow);
+        foreach(var story in stories)story.Feed=url;
+        return stories;
     }
     public static async Task<Series> Market(string ticker,CancellationToken ct)
     {

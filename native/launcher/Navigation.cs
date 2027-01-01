@@ -43,7 +43,7 @@ sealed partial class NativeHome
             case 4:Today();break;
             case 5:Menu(1);break;
             case 6:Devices();break;
-            case 7:OpenGrid(true);break;
+            case 7:EditDock();break;
             case 8:Settings();break;
         }
     }

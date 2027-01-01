@@ -47,6 +47,8 @@ public static class CloudDevices
         public string Status { get; internal set; }
         public bool CanSwitch { get; internal set; }
         public bool On { get; internal set; }
+        public bool IsTV { get; internal set; }
+        public int Level { get; internal set; } = -1;
         internal object Owner;
     }
 
@@ -187,14 +189,16 @@ public static class CloudDevices
         catch (RequestFailed e) when (e.Code == 401) { s.Revoked = true; throw; }
     }
 
-    static async Task<JToken> Api(Session s, string path, object body = null)
+    static async Task<JToken> Api(Session s, string path, object body = null, CancellationToken guard=default(CancellationToken))
     {
         var token = await Access(s).ConfigureAwait(false);
         var url = (s.Provider == "ha" ? s.Origin : s.Provider == "nest" ? Nest : Samsung) + path;
+        guard.ThrowIfCancellationRequested();
         try { return await Send(s, url, token, body).ConfigureAwait(false); }
         catch (RequestFailed e) when (e.Code == 401 && (s.Provider == "samsung" || s.Provider == "nest"))
         {
             token = await Access(s, token).ConfigureAwait(false);
+            guard.ThrowIfCancellationRequested();
             return await Send(s, url, token, body).ConfigureAwait(false);
         }
     }
@@ -232,20 +236,28 @@ public static class CloudDevices
         bool ha = s.Provider == "ha";
         var row = await Api(s, ha ? "/api/states/"+id : "/v1/devices/"+id+"/status").ConfigureAwait(false);
         if (ha && (string)row["entity_id"] != id) throw new RequestFailed(404);
-        return Switch(s, id, name, ha ? (string)row["state"] : (string)row["components"]?["main"]?["switch"]?["switch"]?["value"]);
+        var result=Switch(s, id, name, ha ? (string)row["state"] : (string)row["components"]?["main"]?["switch"]?["switch"]?["value"]);
+        var level=ha?row["attributes"]?["brightness"]:row["components"]?["main"]?["switchLevel"]?["level"]?["value"];
+        if(level?.Type==JTokenType.Integer&&(int)level>=0&&(int)level<=(ha?255:100))result.Level=ha?(int)Math.Round((int)level*100.0/255):(int)level;
+        return result;
     }
 
+    static bool Television(JToken component)
+    {
+        return (component["categories"] as JArray??new JArray()).Any(c=>Regex.IsMatch((string)c["name"]??"","^(TV|Television)$",RegexOptions.IgnoreCase));
+    }
     static bool Supported(JToken component)
     {
         var category = (string)component["categories"]?.First?["name"];
-        if (!Regex.IsMatch(category ?? "", @"^(Light|LightBulb|Bulb|Dimmer|Fan|CeilingFan)$", RegexOptions.IgnoreCase)) return false;
+        if (!Television(component) && !Regex.IsMatch(category ?? "", @"^(Light|LightBulb|Bulb|Dimmer|Fan|CeilingFan)$", RegexOptions.IgnoreCase)) return false;
         var ids = (component["capabilities"] as JArray ?? new JArray()).Select(c => (string)c["id"] ?? "").ToArray();
         return ids.Contains("switch") && !ids.Any(id => Regex.IsMatch(id, "lock|door|alarm|valve|oven|cooktop|thermostat|heating|garage|washer|dryer|refrigerat", RegexOptions.IgnoreCase));
     }
 
-    static async Task<List<Device>> Discover(Session s)
+    static async Task<List<Device>> Discover(Session s, bool tvOnly=false)
     {
         var list = new List<Device>();
+        if(tvOnly && s.Provider!="st" && s.Provider!="samsung")return list;
         if (s.Provider == "ha")
         {
             var rows = await Api(s, "/api/states").ConfigureAwait(false) as JArray;
@@ -254,7 +266,11 @@ public static class CloudDevices
             {
                 string id = (string)row["entity_id"];
                 if (!Regex.IsMatch(id ?? "", @"^(light|fan)\.[a-z0-9_]+$")) continue;
-                list.Add(Switch(s, id, (string)row["attributes"]?["friendly_name"], (string)row["state"]));
+                var item=Switch(s, id, (string)row["attributes"]?["friendly_name"], (string)row["state"]);
+                var brightness=row["attributes"]?["brightness"];
+                if(id.StartsWith("light.",StringComparison.Ordinal)&&brightness?.Type==JTokenType.Integer&&(int)brightness>=0&&(int)brightness<=255)
+                    item.Level=(int)Math.Round((int)brightness*100.0/255);
+                list.Add(item);
             }
             return list;
         }
@@ -282,7 +298,10 @@ public static class CloudDevices
                 string id = (string)row["deviceId"];
                 var main = (row["components"] as JArray)?.FirstOrDefault(c => (string)c["id"] == "main");
                 if (!Regex.IsMatch(id ?? "", @"^[A-Za-z0-9_-]+$") || main == null || !Supported(main)) continue;
-                list.Add(Switch(s,id,(string)row["label"] ?? (string)row["name"],null));
+                if(tvOnly!=Television(main))continue;
+                var entry=Switch(s,id,(string)row["label"] ?? (string)row["name"],null);
+                entry.IsTV=tvOnly;
+                list.Add(entry);
             }
             string next = (string)page["_links"]?["next"]?["href"] ?? (string)page["links"]?["next"]?["href"];
             path = null;
@@ -300,21 +319,23 @@ public static class CloudDevices
                 try
                 {
                     var actual = await ReadSwitch(s, d.Id, d.Name).ConfigureAwait(false);
+                    d.Level=actual.Level;
                     d.On = actual.On; d.Status = actual.Status; d.CanSwitch = actual.CanSwitch;
                 }
                 catch (RequestFailed e) when (e.Code == 404) { d.Owner = null; }
+                catch(RequestFailed e) when(e.Code==403||e.Code==0){ d.CanSwitch=false;d.Status="Unavailable"; }
             })).ConfigureAwait(false);
         return list.Where(d => d.Owner != null).ToList();
     }
 
-    public static async Task<List<Device>> ListAsync()
+    public static async Task<List<Device>> ListAsync(bool tvOnly=false)
     {
         var s = Active();
         await Operations.WaitAsync().ConfigureAwait(false);
         try
         {
             Check(s);
-            var result = await Discover(s).ConfigureAwait(false);
+            var result = await Discover(s,tvOnly).ConfigureAwait(false);
             Check(s);
             return result;
         }
@@ -324,6 +345,51 @@ public static class CloudDevices
         finally { Operations.Release(); }
     }
 
+    public static async Task PowerOffAsync(Device selected, CancellationToken token)
+    {
+        var s=Active();
+        await Operations.WaitAsync(token).ConfigureAwait(false);
+        try{
+            Check(s);
+            if(selected==null||!selected.IsTV||!ReferenceEquals(selected.Owner,s))throw new InvalidOperationException("Confirm this TV again.");
+            var matches=(await Discover(s,true).ConfigureAwait(false)).Where(t=>t.Id==selected.Id).ToList();
+            token.ThrowIfCancellationRequested();Check(s);
+            if(matches.Count!=1||!matches[0].CanSwitch||!matches[0].On||matches[0].Name!=selected.Name)
+                throw new InvalidOperationException("TV changed or unavailable.");
+            var cmd=new{component="main",capability="switch",command="off",arguments=new object[0]};
+            var response=await Api(s,"/v1/devices/"+selected.Id+"/commands",new{commands=new[]{cmd}},token).ConfigureAwait(false);
+            if(!Accepted(response))throw new InvalidOperationException("Power-off request rejected.");
+        }finally{Operations.Release();}
+    }
+    static bool Accepted(JToken result){
+        var replies=result["results"] as JArray;
+        return replies!=null&&replies.Count==1&&Regex.IsMatch((string)replies[0]["status"]??"","^(ACCEPTED|COMPLETED|SUCCESS)$",RegexOptions.IgnoreCase);
+    }
+    public static async Task<Device> SetLevelAsync(Device device,int level)
+    {
+        var s=Active();
+        await Operations.WaitAsync().ConfigureAwait(false);
+        try{
+            Check(s);
+            if(device==null||!ReferenceEquals(device.Owner,s)||device.Level<0||!device.CanSwitch||device.IsTV||level<1||level>100)
+                throw new InvalidOperationException("This level cannot be set.");
+            if(s.Provider=="ha"){
+                if(!device.Id.StartsWith("light."))throw new InvalidOperationException();
+                await Api(s,"/api/services/light/turn_on",new{entity_id=device.Id,brightness_pct=level}).ConfigureAwait(false);
+            }else{
+                var cmd=new{component="main",capability="switchLevel",command="setLevel",arguments=new[]{level}};
+                if(!Accepted(await Api(s,"/v1/devices/"+device.Id+"/commands",new{commands=new[]{cmd}}).ConfigureAwait(false)))
+                    throw new InvalidOperationException("Level rejected.");
+            }
+            foreach(int delay in new[]{180,600,1100}){
+                await Task.Delay(delay).ConfigureAwait(false);
+                var actual=await ReadSwitch(s,device.Id,device.Name).ConfigureAwait(false);Check(s);
+                if(actual.CanSwitch&&actual.Level>=0&&Math.Abs(actual.Level-level)<=1)return actual;
+            }
+            throw new InvalidOperationException("Level unconfirmed.");
+        }finally{Operations.Release();}
+    }
+
     public static async Task<Device> SetAsync(Device device, bool on)
     {
         var s = Active();
@@ -331,7 +397,7 @@ public static class CloudDevices
         try
         {
             Check(s);
-            if (device == null || !ReferenceEquals(device.Owner,s) || !device.CanSwitch || s.Provider == "nest")
+            if (device == null || device.IsTV || !ReferenceEquals(device.Owner,s) || !device.CanSwitch || s.Provider == "nest")
                 throw new InvalidOperationException("This device cannot be switched.");
             var id = device.Id;
             if (s.Provider == "ha")

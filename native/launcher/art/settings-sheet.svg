@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1632" height="940" viewBox="0 0 1632 940">
+  <defs>
+    <linearGradient id="tint" x1="30%" y1="0%" x2="46%" y2="100%">
+      <stop offset="0" stop-color="#292748" stop-opacity=".93"/>
+      <stop offset=".27" stop-color="#513948" stop-opacity=".88"/>
+      <stop offset=".62" stop-color="#1b213a" stop-opacity=".93"/>
+      <stop offset="1" stop-color="#0b1326" stop-opacity=".98"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0%" y1="0%" x2="76%" y2="100%">
+      <stop offset="0" stop-color="#ffffff" stop-opacity=".88"/>
+      <stop offset=".38" stop-color="#cee8ff" stop-opacity=".21"/>
+      <stop offset="1" stop-color="#b2caff" stop-opacity=".57"/>
+    </linearGradient>
+    <linearGradient id="glow" x1="0%" y1="0%" x2="90%" y2="90%">
+      <stop offset="0" stop-color="#ccdefa" stop-opacity=".17"/>
+      <stop offset=".52" stop-color="#ffffff" stop-opacity=".03"/>
+      <stop offset="1" stop-color="#080f24" stop-opacity=".2"/>
+    </linearGradient>
+    <radialGradient id="light">
+      <stop offset="0" stop-color="#ffbf98" stop-opacity=".24"/>
+      <stop offset="1" stop-color="#d19078" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect x="2" y="2" width="1628" height="936" rx="56" fill="url(#tint)" stroke="url(#rim)" stroke-width="3"/>
+  <ellipse cx="1018" cy="292" rx="589" ry="246" fill="url(#light)"/>
+  <path d="M58 4 H478 V936 H58 Q4 936 4 882 V58 Q4 4 58 4" fill="url(#glow)"/>
+  <path d="M478 1V939 M536 868H1574" stroke="#e7f2ff" stroke-opacity=".22" stroke-width="2"/>
+</svg>

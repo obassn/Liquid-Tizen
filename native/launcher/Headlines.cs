@@ -38,7 +38,8 @@ sealed partial class NativeHome
         try{
             if(publishers==null)publishers=JArray.Parse(File.ReadAllText(Path.Combine(assets,"news-sources.json")));
             int pos=Math.Max(0,Math.Min(prefs.newsIndex,publishers.Count-1));
-            var news=await TodayData.News((string)publishers[pos]["url"],source.Token).ConfigureAwait(false);
+            string url=(string)publishers[pos]["url"];
+            var news=await System.Threading.Tasks.Task.Run(()=>TodayData.News(url,source.Token),source.Token).ConfigureAwait(false);
             jobs.Enqueue(()=>{
                 if(source.IsCancellationRequested||news.Count==0)return;
                 headlines=news.Select(s=>s.Title).Take(20).ToArray();

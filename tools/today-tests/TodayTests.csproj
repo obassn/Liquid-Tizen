@@ -7,6 +7,8 @@
   <ItemGroup>
     <Compile Include="../../native/launcher/TodayData.cs" Link="TodayData.cs" />
     <Compile Include="../../native/launcher/WatchData.cs" Link="WatchData.cs" />
+    <Compile Include="../../native/launcher/ArticleData.cs" Link="ArticleData.cs" />
+    <Compile Include="../../native/launcher/DockEditor.cs" Link="DockEditor.cs" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
   </ItemGroup>
 </Project>

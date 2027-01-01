@@ -50,6 +50,7 @@ sealed partial class NativeHome
         finally{jobs.Enqueue(()=>{if(cancel==source)cancel=null;source.Dispose();});}
     }
     void Connect(){
+        deviceList=null;
         Begin("Smart home","Choose one provider. Use only a trusted HTTPS service. Back cancels.");
         Add("SmartThings    •    Private OAuth service",()=>Account("samsung"));
         Add("Google Nest    •    Thermostat readings",()=>Account("nest"));
@@ -72,21 +73,57 @@ sealed partial class NativeHome
         });
         if(provider=="st")next("");else Enter("HTTPS server address",Chars,false,next);
     }
-    async void Devices(CloudDevices.Device target=null){
+    System.Collections.Generic.List<CloudDevices.Device> deviceList;
+    bool deviceBusy;
+    int levelChoice=-1;
+    bool DeviceKey(string key,int dx){
+        if(page!="Smart home"||deviceList==null||line<1||line>deviceList.Count)return false;
+        if(dx==0){
+            if(levelChoice>=0&&(key=="Up"||key=="Down"))ShowDevices(line);
+            return false;
+        }
+        var current=deviceList[line-1];
+        if(!current.CanSwitch||current.Level<0)return false;
+        if(!deviceBusy){
+            levelChoice=Math.Max(1,Math.Min(100,(levelChoice<0?current.Level:levelChoice)+5*dx));
+            entries[line]=current.Name+"     ‹   "+levelChoice+"%   ›";Render(line);
+            subtitle.Text="OK applies this level.";
+        }
+        return true;
+    }
+    void ShowDevices(int at){
+        actions.Clear();entries.Clear();levelChoice=-1;
+        Add("Refresh",()=>Devices());
+        foreach(var d in deviceList){
+            Add(d.Name+"     "+d.Status+(d.Level>=0?"      ‹  "+d.Level+"%  ›":""),()=>{if(d.CanSwitch&&!deviceBusy)ChangeDevice(d);});
+        }
+        Add("Manage connection",()=>{deviceList=null;Connect();});
+        subtitle.Text="OK switches a device. Use left and right to adjust available levels.";
+        Render(at);
+    }
+    async void ChangeDevice(CloudDevices.Device target){
+        var v=version;int spot=line,level=levelChoice;
+        deviceBusy=true;subtitle.Text="Confirming change…";
+        try{
+            var actual=level<0?await CloudDevices.SetAsync(target,!target.On):await CloudDevices.SetLevelAsync(target,level);
+            jobs.Enqueue(()=>{
+                deviceBusy=false;
+                if(version!=v)return;
+                deviceList[spot-1]=actual;ShowDevices(line);
+            });
+        }catch{jobs.Enqueue(()=>{
+            deviceBusy=false;if(v!=version)return;
+            notice.Text="Change not confirmed. Refreshing devices.";Devices();
+        });}
+    }
+    async void Devices(){
+        deviceList=null;levelChoice=-1;
         if(!CloudDevices.Configured){Connect();return;}
-        Begin("Smart home",target==null?"Loading current states…":"Confirming change…");
+        Begin("Smart home","Loading current states…");
         Render();int v=version;
         try{
-            if(target!=null)await CloudDevices.SetAsync(target,!target.On);
             var devices=await CloudDevices.ListAsync();
-            jobs.Enqueue(()=>{
-                if(version!=v)return;
-                subtitle.Text="OK toggles supported devices. Readings are updated on refresh.";
-                Add("Refresh",()=>Devices());
-                foreach(var d in devices)Add(d.Name+"     "+d.Status,()=>{if(d.CanSwitch)Devices(d);});
-                Add("Manage connection",Connect);
-                Render(target==null?0:devices.FindIndex(d=>d.Id==target.Id)+1);
-            });
+            jobs.Enqueue(()=>{if(version==v){deviceList=devices;ShowDevices(0);}});
         }catch{jobs.Enqueue(()=>{if(v==version){
             subtitle.Text="Could not confirm state. Check access and refresh.";
             Add("Refresh",()=>Devices());Add("Manage connection",Connect);Render();

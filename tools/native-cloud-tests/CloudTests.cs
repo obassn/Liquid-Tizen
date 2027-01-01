@@ -29,7 +29,7 @@ sealed class CloudTests : HttpMessageHandler
     const string Origin = "https://example.invalid";
     static readonly string Key = new string('k',43);
     int commands, authorizations;
-    bool lamp, reject;
+    bool lamp, reject, removed;int level=65, powerOffs;
 
     static void Check(bool state)
     {
@@ -78,7 +78,16 @@ sealed class CloudTests : HttpMessageHandler
             var unsafeDevice = light.DeepClone();
             unsafeDevice["deviceId"]="unsafe";
             ((JArray)unsafeDevice["components"][0]["capabilities"]).Add(new JObject { ["id"]="doorControl" });
-            return Json(new {items=new[]{light,unsafeDevice}});
+            var tv=JObject.Parse(@"{'deviceId':'display','label':'Test TV','components':[{'id':'main','categories':[{'name':'Television'}],'capabilities':[{'id':'switch'}]}]}");
+            return Json(new {items=removed?new[]{light,unsafeDevice}:new[]{light,unsafeDevice,tv}});
+        }
+        if(path=="/v1/devices/display/status")return Json(new{components=new{main=new{@switch=new{@switch=new{value="on"}}}}});
+        if(path=="/v1/devices/display/commands"){
+            Check((string)body["commands"][0]["command"]=="off");powerOffs++;
+            return Json(new{results=new[]{new{status="ACCEPTED"}}});
+        }
+        if(path=="/v1/devices/test/commands"&&(string)body["commands"][0]["capability"]=="switchLevel"){
+            level=(int)body["commands"][0]["arguments"][0];return Json(new{results=new[]{new{status="ACCEPTED"}}});
         }
         if (path == "/v1/devices/test/commands")
         {
@@ -88,7 +97,7 @@ sealed class CloudTests : HttpMessageHandler
             return Json(new { results=new[]{new {status=reject?"FAILED":"ACCEPTED"}} });
         }
         Check(path=="/v1/devices/test/status");
-        return Json(new {components=new {main=new {@switch=new {@switch=new {value=lamp?"on":"off"}}}}});
+        return Json(new {components=new {main=new {switchLevel=new {level=new {value=level}},@switch=new {@switch=new {value=lamp?"on":"off"}}}}});
     }
 
     static async Task Main()
@@ -102,10 +111,23 @@ sealed class CloudTests : HttpMessageHandler
         Check(handler.authorizations==2 && devices.Count==1 && devices[0].CanSwitch && !devices[0].On);
         var actual=await CloudDevices.SetAsync(devices[0],true);
         Check(handler.commands==1 && actual.On);
+        Check(actual.Level==65);
+        Check((await CloudDevices.SetLevelAsync(actual,35)).Level==35);
+        var televisions=await CloudDevices.ListAsync(true);
+        Check(televisions.Count==1&&televisions[0].IsTV);
+        var target=televisions[0];
+        try{await CloudDevices.PowerOffAsync(actual,CancellationToken.None);Check(false);}catch(InvalidOperationException){}
+        try{await CloudDevices.PowerOffAsync(target,new CancellationToken(true));Check(false);}catch(OperationCanceledException){}
+        handler.removed=true;
+        try{await CloudDevices.PowerOffAsync(target,CancellationToken.None);Check(false);}catch(InvalidOperationException){}
+        Check(handler.powerOffs==0);handler.removed=false;
+        await CloudDevices.PowerOffAsync(target,CancellationToken.None);Check(handler.powerOffs==1);
         handler.reject=true;
         try {await CloudDevices.SetAsync(actual,false);Check(false);} catch(InvalidOperationException){}
         Check(handler.commands==2);
         CloudDevices.Configure("nest",Origin,Key);
+        try{await CloudDevices.PowerOffAsync(target,CancellationToken.None);Check(false);}catch(InvalidOperationException){}
+        Check(handler.powerOffs==1);
         devices=await CloudDevices.ListAsync();
         Check(devices.Count==1 && !devices[0].CanSwitch && devices[0].Status.Contains("20"));
         try {await CloudDevices.SetAsync(actual,false);Check(false);} catch(InvalidOperationException){}
