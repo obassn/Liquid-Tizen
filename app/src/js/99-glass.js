@@ -4,6 +4,7 @@
   var stage=document.getElementById("stage"),host=document.getElementById("lenses");
   var surfaces=Array.from(document.querySelectorAll("#utils,#tray .dock"));
   var small=null,smallKey="",drawn="",timer=0,job=0,next=null;
+  var fastGlass=false,slowFrames=0;
   var pending=null,incoming=null;
   // A resize or resume can request the same photo while its decode is still running.
   async function decode(img,key){
@@ -50,11 +51,13 @@
     });
   }
   function lens(photo,box){
-    var c=document.createElement("canvas"),w=c.width=Math.round(box.w/4),h=c.height=Math.round(box.h/4);
+    var divisor=fastGlass?6:4;
+    var c=document.createElement("canvas"),w=c.width=Math.max(24,Math.round(box.w/divisor)),h=c.height=Math.max(18,Math.round(box.h/divisor));
     c.style.cssText="left:"+box.x+"px;top:"+box.y+"px;width:"+box.w+"px;height:"+box.h+"px";
     var g=c.getContext("2d",{willReadFrequently:true});
     g.filter="blur(1.2px) saturate(112%)";
     g.drawImage(photo,box.x/4-4,box.y/4-4,w+8,h+8,-4,-4,w+8,h+8);
+    if(fastGlass)return c;
     var source;
     try{source=g.getImageData(0,0,w,h);}catch(e){return c;}
     var out=g.createImageData(w,h),a=new Uint32Array(source.data.buffer),b=new Uint32Array(out.data.buffer);
@@ -90,10 +93,14 @@
     surfaces.forEach(function(node){if(layer)node.style.setProperty("--lens","none");else node.style.removeProperty("--lens");});
   }
   async function build(img,mine,rects){
+    var started=performance.now();
     var photo=await shrink(img);
     if(!photo||mine!==job||blocked()||img.src!==smallKey)return null;
     var layer=document.createElement("div");
     rects.forEach(function(box){if(box.w>=60&&box.h>=40)layer.appendChild(lens(photo,box));});
+    var elapsed=performance.now()-started;
+    if(elapsed>28&&++slowFrames>=2)fastGlass=true;
+    else if(elapsed<12&&slowFrames>0)slowFrames--;
     layer._key=img.src+JSON.stringify(rects);
     return layer;
   }
@@ -114,7 +121,11 @@
       drawn=layer._key;show(layer);
     }catch(e){if(mine===job){drawn="";show(null);}}
   }
-  function schedule(){job++;next=null;clearTimeout(timer);timer=setTimeout(draw,120);}
+  function schedule(){
+    job++;next=null;clearTimeout(timer);
+    var delay=Date.now()-lastInputAt<350?360:120;
+    timer=setTimeout(draw,delay);
+  }
   // Used by the wallpaper change: prepare the new glass unseen, then fade it in with the photo.
   window.prepareGlass=async function(img){
     var mine=++job;incoming=img;next=null;clearTimeout(timer);
